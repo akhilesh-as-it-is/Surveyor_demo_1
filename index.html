@@ -1,0 +1,1609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Surveyor.ai Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a surveyor's desk. Board of job cards -> claim workspace with the source document beside the form; mobile app in a phone frame sharing the same data. */
+:root{
+  --paper:#F3F5F9; --surface:#FFFFFF; --surface-2:#F8F9FC; --ink:#131C33; --muted:#5B6683; --line:#DCE2EC; --line-2:#C9D1DF;
+  --accent:#2448D6; --accent-ink:#FFFFFF; --accent-soft:#E7ECFD;
+  --ok:#11734A; --ok-soft:#E1F3E9; --warn:#995400; --warn-soft:#FFF0D6; --bad:#B3202B; --bad-soft:#FCE6E6;
+  --shadow:0 1px 2px rgba(19,28,51,.06),0 4px 14px rgba(19,28,51,.06);
+  --display:"Manrope",ui-sans-serif,system-ui,sans-serif; --body:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --r:8px; color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#0D1322; --surface:#141C2F; --surface-2:#18213A; --ink:#E6EBF6; --muted:#97A2BE; --line:#26304A; --line-2:#34405E;
+  --accent:#7D95FF; --accent-ink:#0D1322; --accent-soft:#1F2A52; --ok:#5CCB93; --ok-soft:#143326; --warn:#F2B357; --warn-soft:#3A2A10; --bad:#FF7A82; --bad-soft:#3C1A1E;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.25); color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --paper:#0D1322; --surface:#141C2F; --surface-2:#18213A; --ink:#E6EBF6; --muted:#97A2BE; --line:#26304A; --line-2:#34405E;
+  --accent:#7D95FF; --accent-ink:#0D1322; --accent-soft:#1F2A52; --ok:#5CCB93; --ok-soft:#143326; --warn:#F2B357; --warn-soft:#3A2A10; --bad:#FF7A82; --bad-soft:#3C1A1E;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.25); color-scheme:dark;}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font:14px/1.45 var(--body);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono)}
+.muted{color:var(--muted)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:16px;padding:10px 18px;background:var(--surface);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:9px;font:800 17px var(--display);letter-spacing:-.02em}
+.logo i{width:26px;height:26px;border-radius:7px;background:var(--accent);display:grid;place-items:center;color:var(--accent-ink);font-style:normal;font-size:13px}
+.seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{border:0;background:transparent;padding:6px 14px;border-radius:999px;color:var(--muted);font-weight:500;display:flex;gap:6px;align-items:center}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.top .grow{flex:1}
+.aimode{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.live{background:var(--ok)}.dot.replay{background:var(--warn)}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-2);background:var(--surface);padding:7px 12px;border-radius:var(--r);font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.sm{padding:4px 9px;font-size:12.5px}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn:disabled{opacity:.5;cursor:default}
+svg.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* web shell */
+.web{display:grid;grid-template-columns:200px 1fr;min-height:calc(100% - 55px)}
+.side{border-right:1px solid var(--line);background:var(--surface);padding:14px 10px;display:flex;flex-direction:column;gap:2px}
+.side button{display:flex;align-items:center;gap:10px;text-align:left;border:0;background:transparent;padding:9px 12px;border-radius:var(--r);color:var(--muted);font-weight:500}
+.side button[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
+.side .foot{margin-top:auto;font-size:12px;color:var(--muted);padding:12px;border-top:1px solid var(--line);line-height:1.5}
+main.view{padding:18px 22px 90px;min-width:0}
+.vhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.vhead h1{font-size:22px}
+.vhead .grow{flex:1}
+.search{display:flex;align-items:center;gap:6px;border:1px solid var(--line-2);border-radius:var(--r);padding:6px 10px;background:var(--surface);min-width:220px}
+.search input{border:0;outline:0;background:transparent;width:100%}
+
+/* plate */
+.plate{display:inline-flex;align-items:stretch;background:#FFF;color:#111;border:1.5px solid #111;border-radius:4px;font:600 12.5px var(--mono);letter-spacing:.04em;line-height:1;white-space:nowrap;overflow:hidden}
+.plate b{background:#1747B5;color:#fff;font:600 7px var(--body);display:flex;align-items:center;padding:0 3px;writing-mode:vertical-rl;transform:rotate(180deg);letter-spacing:.08em}
+.plate span{padding:4px 7px}
+.plate.lg{font-size:17px}.plate.lg b{font-size:8px}.plate.lg span{padding:6px 10px}
+
+/* chips */
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:500;padding:2px 8px;border-radius:999px;background:var(--surface-2);color:var(--muted);border:1px solid var(--line);white-space:nowrap}
+.chip.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.chip.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.chip.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.chip.ai{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.chip svg.ic{width:12px;height:12px}
+
+/* board */
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(215px,1fr);gap:12px;overflow-x:auto;padding-bottom:8px}
+.col{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:300px}
+.col h2{font:700 13px var(--display);display:flex;justify-content:space-between;align-items:center;padding:2px 4px 4px}
+.col h2 small{font:600 12px var(--body);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--muted)}
+.col .hint{font-size:11.5px;color:var(--muted);padding:0 4px;margin-top:-6px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:11px;text-align:left;display:flex;flex-direction:column;gap:7px;box-shadow:var(--shadow);width:100%}
+.card:hover{border-color:var(--accent)}
+.card .r1{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card .veh{font-weight:600}
+.card .meta{font-size:12px;color:var(--muted);line-height:1.4}
+.card .chips{display:flex;flex-wrap:wrap;gap:4px}
+.card.hero{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+
+/* claim */
+.chead{display:flex;flex-wrap:wrap;gap:14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.chead .who{display:flex;flex-direction:column;gap:2px}
+.chead .who .t{font:700 16px var(--display)}
+.chead .grow{flex:1}
+.steps{display:flex;gap:4px;flex-wrap:wrap}
+.steps span{font-size:11.5px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.steps span.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.steps span.done{color:var(--ok);border-color:var(--ok-soft);background:var(--ok-soft)}
+.stagebox{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.stagebox label{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--muted)}
+.stagebox input{border:1px solid var(--line-2);border-radius:6px;padding:4px 6px;background:var(--surface)}
+
+.health{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:10px}
+.health summary{list-style:none;display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;flex-wrap:wrap}
+.health summary::-webkit-details-marker{display:none}
+.health summary h2{font-size:14px}
+.health ul{list-style:none;margin:0;padding:0 14px 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:6px 14px}
+.health li{display:flex;gap:8px;align-items:flex-start;padding:7px 9px;border-radius:8px;background:var(--surface-2);border-left:3px solid var(--line-2)}
+.health li.bad{border-left-color:var(--bad)}.health li.warn{border-left-color:var(--warn)}.health li.ok{border-left-color:var(--ok)}.health li.info{border-left-color:var(--accent)}
+.health li b{display:block;font-weight:600;font-size:13px}
+.health li small{color:var(--muted);font-size:12px}
+.health li svg{margin-top:2px}
+li.bad svg{color:var(--bad)} li.warn svg{color:var(--warn)} li.ok svg{color:var(--ok)} li.info svg{color:var(--accent)}
+
+.cbody{display:grid;grid-template-columns:minmax(320px,40%) 1fr;gap:10px;align-items:start}
+.pane{background:var(--surface);border:1px solid var(--line);border-radius:12px;min-width:0}
+.docs{position:sticky;top:66px;display:flex;flex-direction:column;max-height:calc(100vh - 150px)}
+.docs .bar{display:flex;gap:6px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.docs .bar h2{font-size:14px;flex:1}
+.dlist{display:flex;gap:6px;padding:8px 10px;overflow-x:auto;border-bottom:1px solid var(--line)}
+.dthumb{flex:none;width:118px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);padding:5px;text-align:left;display:flex;flex-direction:column;gap:4px}
+.dthumb[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.dthumb .im{height:62px;border-radius:5px;background:var(--line) center/cover no-repeat}
+.dthumb .nm{font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dthumb .st{font-size:10.5px;color:var(--muted);display:flex;gap:4px;align-items:center}
+.spin{width:10px;height:10px;border-radius:50%;border:2px solid var(--accent-soft);border-top-color:var(--accent);animation:sp 0.8s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.pvwrap{overflow:auto;padding:10px;flex:1;min-height:200px}
+.pv{position:relative;border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+.pv img{display:block;width:100%}
+.hl{position:absolute;border:2px solid var(--accent);background:rgba(36,72,214,.14);border-radius:3px;pointer-events:none;transition:all .15s}
+.pvempty{display:grid;place-items:center;text-align:center;color:var(--muted);padding:30px 16px;border:1.5px dashed var(--line-2);border-radius:10px;gap:8px}
+.ailog{border-top:1px solid var(--line);padding:8px 12px;font-size:12px;max-height:150px;overflow:auto}
+.ailog h3{font:700 12px var(--display);margin-bottom:4px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.ailog ol{margin:0;padding-left:16px;display:flex;flex-direction:column;gap:3px}
+.ailog li::marker{color:var(--muted)}
+
+.tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);padding:6px 8px 0}
+.tabs button{border:0;background:transparent;padding:8px 11px;border-bottom:2px solid transparent;color:var(--muted);font-weight:500;white-space:nowrap;display:flex;gap:6px;align-items:center}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.tabs .cnt{font-size:10.5px;padding:0 6px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line)}
+.tabs .cnt.full{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.tabs .cnt.iss{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.tabc{padding:14px}
+.tabc h2{font-size:15px;margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 14px}
+.fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fld.wide{grid-column:1/-1}
+.fld .lb{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:500}
+.fld input,.fld select,.fld textarea{width:100%;border:1px solid var(--line-2);border-radius:6px;padding:7px 9px;background:var(--surface);min-width:0}
+.fld textarea{min-height:70px;resize:vertical}
+.fld.s-ai input{border-color:color-mix(in srgb,var(--accent) 45%,var(--line-2));background:color-mix(in srgb,var(--accent-soft) 45%,var(--surface))}
+.fld.s-verified input{border-color:color-mix(in srgb,var(--ok) 45%,var(--line-2));background:color-mix(in srgb,var(--ok-soft) 55%,var(--surface))}
+.fld.s-check input{border-color:var(--warn);background:color-mix(in srgb,var(--warn-soft) 60%,var(--surface))}
+.fld.s-mismatch input{border-color:var(--bad);background:color-mix(in srgb,var(--bad-soft) 60%,var(--surface))}
+.fld .note{font-size:11.5px;color:var(--warn)}
+.fld.s-mismatch .note{color:var(--bad)}
+.tag{font-size:10.5px;font-weight:600;padding:1px 6px;border-radius:999px;white-space:nowrap}
+.tag.ai{background:var(--accent-soft);color:var(--accent)}
+.tag.verified{background:var(--ok-soft);color:var(--ok)}
+.tag.check{background:var(--warn-soft);color:var(--warn)}
+.tag.mismatch{background:var(--bad-soft);color:var(--bad)}
+.tag.edited{background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+.legend{display:flex;gap:6px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);align-items:center;margin-bottom:12px}
+
+table.grid{width:100%;border-collapse:collapse;font-size:13px}
+table.grid th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);background:var(--surface-2);position:sticky;top:0}
+table.grid td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.grid td.r,table.grid th.r{text-align:right}
+table.grid input,table.grid select{border:1px solid var(--line-2);border-radius:5px;padding:4px 6px;background:var(--surface);width:100%;min-width:70px}
+table.grid input.amt{text-align:right;font-variant-numeric:tabular-nums}
+table.grid tr.issue td{background:color-mix(in srgb,var(--warn-soft) 55%,transparent)}
+table.grid tfoot td{font-weight:600}
+.scrollx{overflow-x:auto}
+.sumgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin-top:12px}
+.sum{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.sum small{display:block;color:var(--muted);font-size:11.5px}
+.sum b{font:700 16px var(--display);font-variant-numeric:tabular-nums}
+.sum.hi{background:var(--accent-soft);border-color:transparent}.sum.hi b{color:var(--accent)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.toggle{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+
+.totals{position:fixed;left:200px;right:0;bottom:0;z-index:20;background:var(--ink);color:var(--paper);display:flex;gap:26px;align-items:center;padding:9px 22px;flex-wrap:wrap}
+.totals div small{display:block;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;opacity:.7}
+.totals div b{font:700 16px var(--display);font-variant-numeric:tabular-nums}
+.totals .grow{flex:1}
+
+/* report */
+.rep{border:1px solid var(--line);border-radius:10px;padding:22px 26px;background:#fff;color:#1a1a1a;font:13px/1.5 Georgia,"Times New Roman",serif;max-width:800px}
+.rep h3{font:700 13px var(--body);text-transform:uppercase;letter-spacing:.06em;margin:16px 0 6px;color:#1a1a1a;border-bottom:1px solid #ccc;padding-bottom:3px}
+.rep .rt{font:700 18px var(--display);text-align:center;margin-bottom:2px;color:#111}
+.rep .rs{text-align:center;color:#555;margin-bottom:10px}
+.rep table{width:100%;border-collapse:collapse;font-size:12px}
+.rep td,.rep th{border:1px solid #bbb;padding:4px 6px;text-align:left}
+.rep th{background:#f0f0f0}
+.rep td.r,.rep th.r{text-align:right}
+.rep .kv td:first-child{width:38%;color:#444}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px}
+.checks label{display:flex;gap:6px;align-items:center;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2)}
+
+/* dashboard */
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi small{color:var(--muted);font-size:12px;font-weight:500}
+.kpi b{display:block;font:800 26px var(--display);font-variant-numeric:tabular-nums;margin-top:2px}
+.kpi span{font-size:12px;color:var(--muted)}
+.kpi.acc b{color:var(--accent)}
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.panel h2{font-size:14px;margin-bottom:10px}
+.bars{display:flex;flex-direction:column;gap:7px}
+.bar{display:grid;grid-template-columns:150px 1fr 48px;gap:8px;align-items:center;font-size:12.5px}
+.bar .tr{height:10px;background:var(--surface-2);border-radius:999px;overflow:hidden}
+.bar .tr i{display:block;height:100%;background:var(--accent);border-radius:999px}
+.bar .tr i.ok{background:var(--ok)}
+.vbars{display:flex;align-items:flex-end;gap:10px;height:150px;border-bottom:1px solid var(--line);padding:0 4px;position:relative}
+.vbars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+.vbars i{display:block;width:100%;max-width:38px;background:var(--accent);border-radius:5px 5px 0 0}
+.vbars i.last{background:var(--ok)}
+.vbars small{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.vlab{display:flex;gap:10px;padding:4px 4px 0}.vlab span{flex:1;text-align:center;font-size:11px;color:var(--muted)}
+.example{font-size:11.5px;color:var(--muted);border:1px dashed var(--line-2);padding:2px 8px;border-radius:999px}
+
+/* modal + toast */
+.modal{position:fixed;inset:0;background:rgba(10,14,26,.5);display:grid;place-items:center;z-index:60;padding:16px}
+.mbox{background:var(--surface);border-radius:14px;max-width:520px;width:100%;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.3);max-height:90vh;overflow:auto}
+.mbox h2{font-size:17px;margin-bottom:12px}
+.mbox .fgrid{grid-template-columns:1fr 1fr}
+.mfoot{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+#toast{position:fixed;bottom:70px;left:50%;transform:translateX(-50%);z-index:70;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
+#toast div{background:var(--ink);color:var(--paper);padding:9px 14px;border-radius:10px;font-size:13px;box-shadow:var(--shadow);max-width:90vw}
+
+/* mobile */
+.mstage{display:grid;grid-template-columns:auto minmax(260px,380px);gap:36px;justify-content:center;align-items:start;padding:26px 18px 40px}
+.phone{width:390px;height:800px;border:11px solid #0B0F19;border-radius:46px;background:var(--paper);overflow:hidden;position:relative;box-shadow:0 30px 70px rgba(10,14,26,.28);display:flex;flex-direction:column}
+.notch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:110px;height:26px;background:#0B0F19;border-radius:20px;z-index:5}
+.mscreen{flex:1;overflow:auto;padding:44px 14px 14px;display:flex;flex-direction:column;gap:12px}
+.mnav{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);background:var(--surface);padding:6px 6px 14px}
+.mnav button{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--muted);padding:4px}
+.mnav button[aria-current="page"]{color:var(--accent)}
+.mnav button.scan{color:var(--accent-ink)}
+.mnav button.scan span.c{width:42px;height:42px;border-radius:50%;background:var(--accent);display:grid;place-items:center;margin-top:-18px;box-shadow:0 6px 16px rgba(36,72,214,.35)}
+.mh{display:flex;align-items:center;gap:8px}
+.mh h1{font-size:19px}
+.mcard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.mcard h2{font-size:14px;display:flex;justify-content:space-between;align-items:center}
+.mitem{display:flex;flex-direction:column;gap:6px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px;width:100%}
+.mstep{display:flex;gap:10px;align-items:flex-start}
+.mstep .n{width:22px;height:22px;border-radius:50%;background:var(--surface-2);border:1px solid var(--line-2);display:grid;place-items:center;font-size:11px;font-weight:600;flex:none}
+.mstep .n.done{background:var(--ok);color:#fff;border-color:var(--ok)}
+.photos{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.pslot{aspect-ratio:1;border:1.5px dashed var(--line-2);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:var(--muted);text-align:center;gap:3px;background:var(--surface-2) center/cover no-repeat;position:relative;overflow:hidden;cursor:pointer}
+.pslot.has{border-style:solid;border-color:var(--ok)}
+.pslot.has span{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.55);color:#fff;font-size:10px;padding:2px}
+.mdoc{display:flex;gap:8px;align-items:center;font-size:13px;padding:6px 0;border-bottom:1px solid var(--line)}
+.mdoc:last-child{border-bottom:0}
+.mdoc .grow{flex:1;min-width:0}
+.filebtn{position:relative;overflow:hidden}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.mside{display:flex;flex-direction:column;gap:12px;max-width:380px}
+.mside h2{font-size:18px}
+.mside p{margin:0;color:var(--muted)}
+.mside ol{margin:0;padding-left:18px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+.mfull .phone{width:100%;height:auto;min-height:calc(100vh - 56px);border:0;border-radius:0;box-shadow:none}
+.mfull .notch{display:none}
+.mfull .mscreen{padding-top:14px}
+.mfull .mstage{display:block;padding:0}
+.mfull .mside{display:none}
+.mfull .mnav{position:sticky;bottom:0}
+
+.rules table.grid input{max-width:90px}
+.disclaim{font-size:12px;color:var(--muted);margin-top:16px}
+
+@media (max-width:1100px){.cbody{grid-template-columns:1fr}.docs{position:static;max-height:none}}
+@media (max-width:820px){
+  .web{grid-template-columns:1fr}
+  .side{flex-direction:row;overflow-x:auto;padding:6px;border-right:0;border-bottom:1px solid var(--line)}
+  .side .foot{display:none}
+  .totals{left:0;gap:14px;padding:8px 14px}
+  main.view{padding:14px 14px 110px}
+  .top{gap:10px;padding:8px 12px;flex-wrap:wrap}
+  .aimode{display:none}
+  .mstage{grid-template-columns:1fr}
+  .mside{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modal"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+/* =========================================================
+   Surveyor.ai demo — one page, shared state between the office
+   web app and the surveyor mobile app.
+   ========================================================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const inr = n => (n == null || isNaN(n)) ? '—' : '₹' + Math.round(n).toLocaleString('en-IN');
+const rs = n => (n == null || isNaN(n)) ? '-' : 'Rs. ' + Math.round(n).toLocaleString('en-IN');
+const dmy = iso => { if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return iso || '—'; const [y, m, d] = iso.slice(0, 10).split('-'); return `${d}-${m}-${y}`; };
+const pd = s => s ? new Date(String(s).slice(0, 10) + 'T00:00:00') : null;
+const days = (a, b) => Math.round((pd(b) - pd(a)) / 86400000);
+const years = (a, b) => (pd(b) - pd(a)) / (365.25 * 86400000);
+const norm = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const todayISO = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const nowTime = () => new Date().toTimeString().slice(0, 5);
+let uid = 100; const nid = p => p + (++uid);
+
+const IC = {
+  board: '<path d="M3 4h5v16H3zM10 4h5v10h-5zM17 4h4v7h-4z"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  rules: '<path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/>',
+  desk: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  warn: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.01"/>',
+  bad: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/>',
+  spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
+  shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-4.5"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  up: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  dl: '<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',
+  cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  home: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/>',
+  doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+  reset: '<path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5"/><path d="M4 4v4.5h4.5"/>'
+};
+const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[n] || ''}</svg>`;
+
+/* ---------------- field definitions ---------------- */
+const SECTIONS = {
+  policy: { title: 'Policy details', short: 'Policy', fields: [
+    ['policy_no', 'Policy number'], ['insurer', 'Insurer'], ['insured_name', 'Insured name'],
+    ['period_from', 'OD period from', 'date'], ['period_to', 'OD period to', 'date'], ['idv', 'IDV (₹)', 'num'],
+    ['policy_type', 'Policy type'], ['reg_no', 'Registration no.'], ['chassis_no', 'Chassis no.'], ['engine_no', 'Engine no.'],
+    ['make_model', 'Make & model'], ['zero_dep', 'Zero-depreciation add-on', 'bool'], ['compulsory_excess', 'Compulsory excess (₹)', 'num'],
+    ['voluntary_excess', 'Voluntary excess (₹)', 'num'], ['ncb_percent', 'NCB %', 'num']] },
+  rc: { title: 'Vehicle particulars (from RC)', short: 'Vehicle', fields: [
+    ['reg_no', 'Registration no.'], ['reg_date', 'Date of registration', 'date'], ['reg_valid_upto', 'Registration valid up to', 'date'],
+    ['owner_name', 'Registered owner'], ['chassis_no', 'Chassis no.'], ['engine_no', 'Engine no.'], ['maker', 'Maker'], ['model', 'Model'],
+    ['mfg_year', 'Year of manufacture', 'num'], ['vehicle_class', 'Class of vehicle'], ['body_type', 'Type of body'], ['fuel', 'Fuel'],
+    ['colour', 'Colour'], ['seating', 'Seating capacity', 'num'], ['financier', 'Hypothecation / financier'], ['rto', 'Registering authority']] },
+  dl: { title: 'Driver particulars (from DL)', short: 'Driver', fields: [
+    ['dl_no', 'DL number'], ['name', 'Name of driver'], ['dob', 'Date of birth', 'date'], ['issue_date', 'Date of issue', 'date'],
+    ['valid_upto', 'Valid up to (non-transport)', 'date'], ['transport_valid_upto', 'Valid up to (transport)', 'date'],
+    ['cov', 'Authorised to drive', 'list'], ['issuing_authority', 'Issuing authority']] },
+  loss: { title: 'Loss details', short: 'Loss', fields: [
+    ['date_of_loss', 'Date of loss', 'date'], ['time_of_loss', 'Time of loss'], ['place_of_loss', 'Place of loss'],
+    ['intimation_date', 'Intimation to insurer', 'date'], ['driver_name', 'Driver at time of loss'], ['police_report', 'Police report / FIR'],
+    ['description', 'Cause & nature of loss (as reported)', 'long']] }
+};
+const DOC_TO_SEC = { policy: 'policy', rc: 'rc', dl: 'dl', claim_form: 'loss' };
+const DOC_LABEL = { policy: 'Policy schedule', rc: 'RC', dl: 'Driving licence', claim_form: 'Claim form', estimate: 'Estimate', bill: 'Repair bill', other: 'Other', unknown: 'Not read yet' };
+const TABS = [['policy', 'Policy'], ['rc', 'Vehicle'], ['dl', 'Driver'], ['loss', 'Loss'], ['estimate', 'Estimate & bill'], ['assess', 'Assessment'], ['report', 'Report']];
+const MATERIALS = [['metal', 'Metal'], ['plastic', 'Plastic / nylon'], ['rubber_battery_tyre', 'Rubber / battery / tyre / airbag'], ['fibreglass', 'Fibreglass'], ['glass', 'Glass']];
+const LABOUR = [['removal_refitting', 'Removing & refitting'], ['denting', 'Denting / tinkering'], ['painting', 'Painting'], ['other', 'Other labour']];
+
+const F = (v = null, status, conf = null, src = null, note = null) => ({ v, status: status || (v == null || v === '' ? 'empty' : 'manual'), conf, src, note });
+function blank(sec) { const o = {}; for (const [k] of SECTIONS[sec].fields) o[k] = F(); return o; }
+function fill(sec, obj, status = 'ai', conf = 0.97) { const o = blank(sec); for (const [k, v] of Object.entries(obj)) o[k] = F(v, status, status === 'manual' ? null : conf); return o; }
+
+/* ---------------- settings (rules) ---------------- */
+const DEFAULT_SETTINGS = () => ({
+  slabs: [{ upto: 0.5, pct: 0 }, { upto: 1, pct: 5 }, { upto: 2, pct: 10 }, { upto: 3, pct: 15 }, { upto: 4, pct: 25 }, { upto: 5, pct: 35 }, { upto: 10, pct: 40 }, { upto: 99, pct: 50 }],
+  material: { plastic: 50, rubber_battery_tyre: 50, fibreglass: 30, glass: 0 },
+  idvWarnPct: 60, breakInDays: 7, intimationDays: 7, reviewDays: 15, gstParts: 18, gstLabour: 18,
+  templates: { 'The New India Assurance Co. Ltd.': 'A', 'United India Insurance Co. Ltd.': 'B', 'National Insurance Co. Ltd.': 'A', 'Universal Sompo General Insurance Co. Ltd.': 'B', 'Sahyadri General Insurance Co. Ltd.': 'A' }
+});
+
+/* ---------------- seed data (all invented) ---------------- */
+function lightClaim(id, o) {
+  const c = baseClaim(id);
+  Object.assign(c, o);
+  c.f.policy.insurer = F(o.insurer, 'manual');
+  c.f.rc.reg_no = F(o.reg, 'manual');
+  return c;
+}
+function baseClaim(id) {
+  return { id, ref: 'SR/2026/' + (1100 + parseInt(id.replace(/\D/g, ''), 10) * 7), stage: 'pending', reg: '', vehicle: '', insurer: '', garage: '', place: '', entrusted: '2026-11-10',
+    surveyDate: null, surveyTime: null, billReceived: null, reportDate: null, claimNo: '',
+    f: { policy: blank('policy'), rc: blank('rc'), dl: blank('dl'), loss: blank('loss') },
+    estimate: null, bill: null, assess: { rows: [], zeroDep: null, excess: null, salvage: 0 }, docs: [], photos: {}, log: [],
+    narrative: { cause: '', obs: '', conclusion: '' }, remarks: { genuine: true, verified: true, extra: '' }, docsPending: false };
+}
+function seed() {
+  const cl = [];
+  // Hero: documents received, nothing read yet
+  const c1 = baseClaim('c1');
+  Object.assign(c1, { stage: 'wip', reg: 'KL 12 Q 7316', vehicle: 'Maruti Suzuki Swift VXI', insurer: 'Sahyadri General Insurance Co. Ltd.', garage: 'Green Valley Auto Works', place: 'Kalpetta', entrusted: '2026-11-07', surveyDate: '2026-11-08', surveyTime: '11:30', claimNo: 'SGI/MC/26/118734', hero: true });
+  c1.f.policy.insurer = F(c1.insurer, 'manual'); c1.f.rc.reg_no = F(c1.reg, 'manual');
+  c1.f.loss = fill('loss', { date_of_loss: '2026-10-25', time_of_loss: '19:40', place_of_loss: 'Near Chundale junction, Kalpetta–Vythiri road', intimation_date: '2026-10-26', driver_name: 'Sreejith K Nair', police_report: 'Not reported', description: 'Hit a stray cattle while driving at night; front portion damaged.' }, 'manual');
+  c1.log.push({ t: 'Claim intimation from insurer email: loss details copied.', k: 'info' });
+  cl.push(c1);
+
+  // Complete claim, report pending
+  const c2 = baseClaim('c2');
+  Object.assign(c2, { stage: 'report', reg: 'KL 72 C 2418', vehicle: 'Bajaj Pulsar 150', insurer: 'The New India Assurance Co. Ltd.', garage: 'Hilltop Two Wheelers', place: 'Mananthavady', entrusted: '2026-10-31', surveyDate: '2026-11-01', surveyTime: '10:15', billReceived: '2026-11-07', claimNo: 'NIA/76010031/26/0442' });
+  c2.f.policy = fill('policy', { policy_no: '76010031260100044720', insurer: 'The New India Assurance Co. Ltd.', insured_name: 'ANWAR SADATH T', period_from: '2026-07-01', period_to: '2027-06-30', idv: 48500, policy_type: 'Package Policy (Two Wheeler)', reg_no: 'KL 72 C 2418', chassis_no: 'MD2A11CZ7KCH40871', engine_no: 'DHZCKH58214', make_model: 'BAJAJ PULSAR 150', zero_dep: false, compulsory_excess: 100, voluntary_excess: 0, ncb_percent: 25 }, 'ai', 0.98);
+  c2.f.rc = fill('rc', { reg_no: 'KL 72 C 2418', reg_date: '2019-07-04', reg_valid_upto: '2034-07-03', owner_name: 'ANWAR SADATH T', chassis_no: 'MD2A11CZ7KCH40871', engine_no: 'DHZCKH58214', maker: 'BAJAJ AUTO LTD', model: 'PULSAR 150 DTS-I', mfg_year: 2019, vehicle_class: 'M-CYCLE/SCOOTER (2WN)', body_type: 'SOLO', fuel: 'PETROL', colour: 'BLACK', seating: 2, financier: 'NIL', rto: 'SRTO MANANTHAVADY' }, 'verified', 1);
+  c2.f.dl = fill('dl', { dl_no: 'KL72 20170011853', name: 'ANWAR SADATH T', dob: '1994-01-22', issue_date: '2017-03-15', valid_upto: '2037-03-14', transport_valid_upto: null, cov: ['MCWG', 'LMV'], issuing_authority: 'SRTO MANANTHAVADY' }, 'verified', 1);
+  c2.f.dl.transport_valid_upto = F();
+  c2.f.loss = fill('loss', { date_of_loss: '2026-10-30', time_of_loss: '18:15', place_of_loss: 'Thalappuzha, Mananthavady–Kannur road', intimation_date: '2026-10-31', driver_name: 'ANWAR SADATH T', police_report: 'Not reported', description: 'Skidded on wet road while braking and fell on the right side.' }, 'ai', 0.95);
+  c2.estimate = { garage: 'Hilltop Two Wheelers, Mananthavady', no: 'HT/442', date: '2026-11-01', statedTotal: 11110, src: 'd-c2-est', lines: [
+    L('Front fork assembly', 1, 4650, 4650, 'part', 'metal'), L('Headlamp visor', 1, 1250, 1250, 'part', 'plastic'), L('Front mudguard', 1, 980, 980, 'part', 'plastic'),
+    L('Brake lever RH', 1, 320, 320, 'part', 'metal'), L('Indicator assembly RH', 1, 410, 410, 'part', 'plastic'), L('Crash guard', 1, 1150, 1150, 'part', 'metal'),
+    L('Removing & refitting', null, null, 600, 'labour', null, 'removal_refitting'), L('Denting', null, null, 350, 'labour', null, 'denting'), L('Painting', null, null, 1400, 'labour', null, 'painting')] };
+  c2.bill = { garage: 'Hilltop Two Wheelers, Mananthavady', no: 'HT/INV/1093', date: '2026-11-07', statedTotal: 9960, src: 'd-c2-bill', lines: [] };
+  buildAssessment(c2);
+  const ad = { 5: { assessed: 0, note: 'Repaired, not replaced' }, 7: { assessed: 600, note: 'Includes crash guard straightening' }, 8: { assessed: 1200, note: '' } };
+  c2.assess.rows.forEach((r, i) => { if (ad[i]) Object.assign(r, ad[i]); });
+  c2.narrative = { cause: 'As reported by the insured and confirmed at survey, the motorcycle skidded on a wet road surface while braking near Thalappuzha on 30-10-2026 at about 18:15 hrs and fell on its right side.',
+    obs: '• Damages are fresh and confined to the front and right side, consistent with a skid-and-fall.\n• Engine and chassis numbers were physically verified and match the RC and policy.\n• The crash guard was repaired instead of replaced; straightening is allowed under labour.\n• Repair bill received on 07-11-2026 and checked against the estimate.',
+    conclusion: 'The loss is admissible under the policy, subject to the deductions shown above.' };
+  c2.docs = ['policy', 'rc', 'dl', 'claim_form', 'estimate', 'bill'].map(t => ({ id: 'd-c2-' + t, name: DOC_LABEL[t], type: t, status: 'done', kind: 'stored', claimId: 'c2' }));
+  c2.photos = { Front: 'stored', Rear: 'stored', Left: 'stored', Right: 'stored', Odometer: 'stored', 'Chassis no.': 'stored', 'Damage 1': 'stored', 'Damage 2': 'stored' };
+  c2.log.push({ t: '6 documents read · 58 fields filled · RC and DL verified (demo)', k: 'ok' });
+  cl.push(c2);
+
+  cl.push(lightClaim('c3', { stage: 'pending', reg: 'KL 12 M 5582', vehicle: 'Hyundai i20 Asta', insurer: 'United India Insurance Co. Ltd.', garage: 'Wayanad Hyundai Service', place: 'Kalpetta', entrusted: '2026-11-10' }));
+  cl.push(lightClaim('c4', { stage: 'pending', reg: 'KL 72 B 9051', vehicle: 'TVS Jupiter', insurer: 'The New India Assurance Co. Ltd.', garage: 'Hilltop Two Wheelers', place: 'Mananthavady', entrusted: '2026-11-10', docsPending: true }));
+  cl.push(lightClaim('c5', { stage: 'pending', reg: 'KL 12 R 2210', vehicle: 'Mahindra Bolero Pik-Up (goods)', insurer: 'National Insurance Co. Ltd.', garage: 'Indus Commercial Motors', place: 'Sulthan Bathery', entrusted: '2026-11-09', docsPending: true }));
+  cl.push(lightClaim('c6', { stage: 'wip', reg: 'KL 73 E 1904', vehicle: 'Toyota Innova Crysta', insurer: 'Universal Sompo General Insurance Co. Ltd.', garage: 'Highway Toyota Service', place: 'Meenangadi', entrusted: '2026-11-05', surveyDate: '2026-11-06' }));
+  cl.push(lightClaim('c7', { stage: 'wip', reg: 'KL 12 P 0466', vehicle: 'Honda City ZX', insurer: 'The New India Assurance Co. Ltd.', garage: 'Green Valley Auto Works', place: 'Kalpetta', entrusted: '2026-10-20', surveyDate: '2026-10-21' }));
+  cl.push(lightClaim('c8', { stage: 'wip', reg: 'KL 72 A 3318', vehicle: 'Royal Enfield Classic 350', insurer: 'United India Insurance Co. Ltd.', garage: 'Bullet Point Garage', place: 'Mananthavady', entrusted: '2026-10-17', surveyDate: '2026-10-18' }));
+  cl.push(lightClaim('c9', { stage: 'report', reg: 'KL 73 C 6120', vehicle: 'Tata Nexon EV', insurer: 'Universal Sompo General Insurance Co. Ltd.', garage: 'Electric Avenue Motors', place: 'Sulthan Bathery', entrusted: '2026-10-28', surveyDate: '2026-10-29', billReceived: '2026-11-07' }));
+  cl.push(lightClaim('c10', { stage: 'generated', reg: 'KL 12 K 7781', vehicle: 'Maruti Suzuki Baleno', insurer: 'National Insurance Co. Ltd.', garage: 'Green Valley Auto Works', place: 'Kalpetta', entrusted: '2026-10-22', surveyDate: '2026-10-23', billReceived: '2026-11-03', reportDate: '2026-11-08' }));
+  return cl;
+}
+function L(description, qty, rate, amount, kind, material, labour_type = null, confidence = 0.97) { return { description, qty, rate, amount, kind, material, labour_type, confidence }; }
+
+/* ---------------- demo lookups (simulated VAHAN / Sarathi) ---------------- */
+const VAHAN = {
+  KL12Q7316: { reg_no: 'KL 12 Q 7316', reg_date: '2021-03-16', reg_valid_upto: '2036-03-15', owner_name: 'SREEJITH K NAIR', chassis_no: 'MA3EWDE1S00F62915', engine_no: 'K12NP7142863', maker: 'MARUTI SUZUKI INDIA LTD', model: 'SWIFT VXI', vehicle_class: 'MOTOR CAR (LMV)', fuel: 'PETROL', financier: 'STATE BANK OF INDIA', insurance_upto: '2027-10-22' },
+  KL72C2418: { reg_no: 'KL 72 C 2418', reg_date: '2019-07-04', reg_valid_upto: '2034-07-03', owner_name: 'ANWAR SADATH T', chassis_no: 'MD2A11CZ7KCH40871', engine_no: 'DHZCKH58214', maker: 'BAJAJ AUTO LTD', vehicle_class: 'M-CYCLE/SCOOTER (2WN)', fuel: 'PETROL', financier: 'NIL' }
+};
+const SARATHI = {
+  KL1220180004471: { dl_no: 'KL12 20180004471', name: 'SREEJITH K NAIR', dob: '1990-06-14', issue_date: '2018-02-09', valid_upto: '2038-02-08', cov: ['MCWG', 'LMV'] },
+  KL7220170011853: { dl_no: 'KL72 20170011853', name: 'ANWAR SADATH T', dob: '1994-01-22', issue_date: '2017-03-15', valid_upto: '2037-03-14', cov: ['MCWG', 'LMV'] }
+};
+
+/* ---------------- state ---------------- */
+const state = {
+  mode: 'web', view: 'board', claimId: null, tab: 'policy', docSel: {}, hlKey: null, q: '',
+  claims: [], docs: {}, settings: DEFAULT_SETTINGS(),
+  m: { screen: 'today', claimId: null },
+  ai: { fn: null, images: false, live: false, checked: false, note: 'Checking…' }, dl: null
+};
+
+/* ---------------- sample documents drawn on canvas ---------------- */
+function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function watermark(ctx, w, h) {
+  ctx.save(); ctx.translate(w / 2, h / 2); ctx.rotate(-0.32); ctx.fillStyle = 'rgba(180,40,40,0.10)';
+  ctx.font = '700 64px Manrope, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('SAMPLE · DEMO DATA', 0, 0); ctx.restore();
+}
+function txt(ctx, s, x, y, font, color = '#1b1b1b', boxes, key, pad = 4) {
+  ctx.font = font; ctx.fillStyle = color; ctx.textBaseline = 'alphabetic'; ctx.fillText(s, x, y);
+  if (boxes && key) { const m = ctx.measureText(s); const fs = parseInt(font.match(/(\d+)px/)[1], 10); boxes[key] = [x - pad, y - fs - pad + 3, m.width + pad * 2, fs + pad * 2]; }
+}
+function kv(ctx, x, y, label, value, boxes, key, vfont = '600 22px "IBM Plex Sans", Arial') {
+  txt(ctx, label, x, y, '500 14px "IBM Plex Sans", Arial', '#5a6170');
+  txt(ctx, value, x, y + 28, vfont, '#111', boxes, key);
+}
+function drawRC() {
+  const W = 1000, H = 640, cv = mk(W, H), x = cv.getContext('2d'), b = {};
+  x.fillStyle = '#EEF4EC'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#DCE9D8'; x.fillRect(0, 0, W, 92);
+  x.strokeStyle = '#7FA07A'; x.lineWidth = 3; x.strokeRect(6, 6, W - 12, H - 12);
+  txt(x, 'CERTIFICATE OF REGISTRATION', 40, 50, '700 30px Manrope, Arial', '#20442B');
+  txt(x, 'Form 23A · Motor Vehicles Department (sample layout)', 40, 78, '500 16px "IBM Plex Sans", Arial', '#3b5a40');
+  kv(x, 40, 130, 'Regn. Number', 'KL 12 Q 7316', b, 'reg_no', '700 30px "IBM Plex Mono", monospace');
+  kv(x, 380, 130, 'Date of Regn.', '16/03/2021', b, 'reg_date');
+  kv(x, 640, 130, 'Regn. Valid Upto', '15/03/2036', b, 'reg_valid_upto');
+  kv(x, 40, 205, 'Chassis Number', 'MA3EWDE1S00F62915', b, 'chassis_no', '600 22px "IBM Plex Mono", monospace');
+  kv(x, 380, 205, 'Engine / Motor Number', 'K12NP7142863', b, 'engine_no', '600 22px "IBM Plex Mono", monospace');
+  kv(x, 640, 205, 'Fuel', 'PETROL', b, 'fuel');
+  kv(x, 40, 280, 'Owner Name', 'SREEJITH K NAIR', b, 'owner_name');
+  kv(x, 380, 280, 'Son / Wife / Daughter of', 'KRISHNAN NAIR', null, null);
+  kv(x, 640, 280, 'Colour', 'PEARL ARCTIC WHITE', b, 'colour');
+  kv(x, 40, 355, "Maker's Name", 'MARUTI SUZUKI INDIA LTD', b, 'maker');
+  kv(x, 380, 355, 'Model Name', 'SWIFT VXI', b, 'model');
+  kv(x, 640, 355, 'Mfg. Month / Year', '02/2021', b, 'mfg_year');
+  kv(x, 40, 430, 'Vehicle Class', 'MOTOR CAR (LMV)', b, 'vehicle_class');
+  kv(x, 380, 430, 'Body Type', 'HATCHBACK', b, 'body_type');
+  kv(x, 640, 430, 'Seating (incl. driver)', '5', b, 'seating');
+  kv(x, 40, 505, 'Financier', 'STATE BANK OF INDIA', b, 'financier');
+  kv(x, 380, 505, 'Registering Authority', 'RT OFFICE, WAYANAD', b, 'rto');
+  txt(x, 'Address: Kizhakkethil House, Chundale P.O., Wayanad 673123', 40, 600, '500 15px "IBM Plex Sans", Arial', '#333');
+  watermark(x, W, H); return { canvas: cv, boxes: b };
+}
+function drawDL() {
+  const W = 1000, H = 640, cv = mk(W, H), x = cv.getContext('2d'), b = {};
+  x.fillStyle = '#F2EFFA'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#E2DCF3'; x.fillRect(0, 0, W, 92);
+  x.strokeStyle = '#8D80B8'; x.lineWidth = 3; x.strokeRect(6, 6, W - 12, H - 12);
+  txt(x, 'DRIVING LICENCE', 40, 52, '700 32px Manrope, Arial', '#2E2357');
+  txt(x, 'Issued under the Motor Vehicles Act, 1988 (sample layout)', 40, 80, '500 16px "IBM Plex Sans", Arial', '#4a3f75');
+  x.fillStyle = '#CFC8E4'; x.fillRect(40, 120, 170, 210); x.fillStyle = '#A99FC9';
+  x.beginPath(); x.arc(125, 195, 42, 0, Math.PI * 2); x.fill(); x.fillRect(65, 255, 120, 75);
+  kv(x, 250, 130, 'DL No.', 'KL12 20180004471', b, 'dl_no', '700 28px "IBM Plex Mono", monospace');
+  kv(x, 250, 205, 'Name', 'SREEJITH K NAIR', b, 'name');
+  kv(x, 640, 205, 'Date of Birth', '14/06/1990', b, 'dob');
+  kv(x, 250, 280, 'Date of First Issue', '09/02/2018', b, 'issue_date', '600 19px "IBM Plex Sans", Arial');
+  kv(x, 640, 280, 'Validity (NT)', '08/02/2038', b, 'valid_upto');
+  kv(x, 250, 355, 'Validity (TR)', '—', null, null);
+  kv(x, 640, 355, 'Licensing Authority', 'RTO WAYANAD', b, 'issuing_authority');
+  txt(x, 'Class of Vehicle', 40, 420, '600 16px "IBM Plex Sans", Arial', '#2E2357');
+  x.strokeStyle = '#8D80B8'; x.lineWidth = 1.5; x.strokeRect(40, 432, 560, 120);
+  x.beginPath(); x.moveTo(40, 472); x.lineTo(600, 472); x.moveTo(300, 432); x.lineTo(300, 552); x.stroke();
+  txt(x, 'COV', 54, 460, '600 15px "IBM Plex Sans", Arial', '#333'); txt(x, 'Date of Issue', 314, 460, '600 15px "IBM Plex Sans", Arial', '#333');
+  txt(x, 'MCWG', 54, 503, '600 20px "IBM Plex Mono", monospace', '#111', b, 'cov'); txt(x, '09/02/2018', 314, 503, '500 19px "IBM Plex Sans", Arial');
+  txt(x, 'LMV', 54, 538, '600 20px "IBM Plex Mono", monospace', '#111'); txt(x, '09/02/2018', 314, 538, '500 19px "IBM Plex Sans", Arial');
+  if (b.cov) b.cov[3] += 36;
+  txt(x, 'Address: Kizhakkethil House, Chundale P.O., Wayanad 673123', 40, 600, '500 15px "IBM Plex Sans", Arial', '#333');
+  watermark(x, W, H); return { canvas: cv, boxes: b };
+}
+function drawPolicy() {
+  const W = 1000, H = 1280, cv = mk(W, H), x = cv.getContext('2d'), b = {};
+  x.fillStyle = '#FFFFFF'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#123B6B'; x.fillRect(0, 0, W, 110);
+  txt(x, 'SAHYADRI GENERAL INSURANCE CO. LTD.', 40, 52, '800 30px Manrope, Arial', '#FFFFFF', b, 'insurer');
+  txt(x, 'Private Car Package Policy · Certificate of Insurance cum Policy Schedule', 40, 86, '500 17px "IBM Plex Sans", Arial', '#D6E2F2');
+  const row = (y, cells) => { x.strokeStyle = '#B9C3D3'; x.lineWidth = 1; x.strokeRect(40, y, 920, 70); let cx = 40; for (const c of cells) { if (cx > 40) { x.beginPath(); x.moveTo(cx, y); x.lineTo(cx, y + 70); x.stroke(); } txt(x, c[0], cx + 12, y + 24, '500 14px "IBM Plex Sans", Arial', '#56617a'); txt(x, c[1], cx + 12, y + 54, c[3] || '600 19px "IBM Plex Sans", Arial', '#111', b, c[2]); cx += c[4] || 460; } };
+  row(140, [['Policy Number', '4412/31/26/P/0087561', 'policy_no', '600 19px "IBM Plex Mono", monospace'], ['Type of Policy', 'Package Policy (Private Car)', 'policy_type']]);
+  row(210, [['Name of Insured', 'SREEJITH K. NAIR', 'insured_name'], ['Previous Policy No.', '4412/31/25/P/0071199', null]]);
+  row(280, [['Period of Insurance (Own Damage) From', '00:00 hrs of 23/10/2026', 'period_from'], ['To', 'Midnight of 22/10/2027', 'period_to']]);
+  row(350, [['Registration No.', 'KL-12-Q-7316', 'reg_no', '600 19px "IBM Plex Mono", monospace'], ['Make / Model / Variant', 'MARUTI SUZUKI / SWIFT / VXI', 'make_model']]);
+  row(420, [['Chassis No.', 'MA3EWDE1S00F62915', 'chassis_no', '600 19px "IBM Plex Mono", monospace'], ['Engine No.', 'K12NP7142863', 'engine_no', '600 19px "IBM Plex Mono", monospace']]);
+  txt(x, 'Insured\'s Declared Value (IDV)', 40, 535, '700 18px Manrope, Arial', '#123B6B');
+  row(550, [['Vehicle IDV', '₹ 5,42,000', 'idv', '700 21px "IBM Plex Sans", Arial', 300], ['Non-electrical acc.', '₹ 0', null, null, 300], ['Total IDV', '₹ 5,42,000', null, null, 320]]);
+  txt(x, 'Premium & deductibles', 40, 665, '700 18px Manrope, Arial', '#123B6B');
+  row(680, [['No Claim Bonus', '20%', 'ncb_percent', null, 300], ['Compulsory Deductible', '₹ 1,000', 'compulsory_excess', null, 300], ['Voluntary Deductible', '₹ 0', 'voluntary_excess', null, 320]]);
+  row(750, [['Add-on covers', 'Roadside Assistance', 'zero_dep', null, 460], ['Total premium (incl. GST)', '₹ 13,842', null]]);
+  txt(x, 'Limitations as to use: The policy covers use only under a permit within the meaning of the Motor Vehicles Act, 1988 or such a', 40, 870, '400 14px "IBM Plex Sans", Arial', '#444');
+  txt(x, 'carriage falling under Sub-Section 3 of Section 66 of the Motor Vehicles Act, 1988. Not covered: use for hire or reward.', 40, 890, '400 14px "IBM Plex Sans", Arial', '#444');
+  txt(x, 'Persons or class of persons entitled to drive: Any person including insured provided that the person driving holds an', 40, 925, '400 14px "IBM Plex Sans", Arial', '#444');
+  txt(x, 'effective driving licence at the time of the accident and is not disqualified from holding or obtaining such a licence.', 40, 945, '400 14px "IBM Plex Sans", Arial', '#444');
+  txt(x, 'Hypothecation: STATE BANK OF INDIA, KALPETTA', 40, 990, '600 15px "IBM Plex Sans", Arial', '#222');
+  txt(x, 'Issued at Kalpetta on 23/10/2026 · Fictional insurer for demonstration only', 40, 1200, '500 14px "IBM Plex Sans", Arial', '#777');
+  watermark(x, W, H); return { canvas: cv, boxes: b };
+}
+function drawEstimate() {
+  const W = 1000, H = 1300, cv = mk(W, H), x = cv.getContext('2d'), b = {};
+  x.fillStyle = '#FBF8EE'; x.fillRect(0, 0, W, H);
+  x.strokeStyle = 'rgba(70,110,190,0.22)'; x.lineWidth = 1;
+  for (let y = 300; y < 1160; y += 46) { x.beginPath(); x.moveTo(30, y); x.lineTo(970, y); x.stroke(); }
+  x.strokeStyle = 'rgba(200,60,60,0.35)'; x.beginPath(); x.moveTo(110, 240); x.lineTo(110, 1160); x.stroke();
+  txt(x, 'GREEN VALLEY AUTO WORKS', 40, 62, '800 34px Manrope, Arial', '#7A1E1E', b, 'garage_name');
+  txt(x, 'Multi-brand car service & body shop · Main Road, Kalpetta, Wayanad · Ph 04936 20 4417', 40, 92, '500 16px "IBM Plex Sans", Arial', '#5a3a3a');
+  txt(x, 'ESTIMATE', 40, 150, '700 24px Manrope, Arial', '#222');
+  const ink = '#1B2A8A', hw = s => `${s}px Kalam, "Comic Sans MS", cursive`;
+  txt(x, 'No.', 240, 150, '600 18px "IBM Plex Sans", Arial', '#333'); txt(x, '1187', 285, 152, hw(30), ink, b, 'doc_no');
+  txt(x, 'Date', 640, 150, '600 18px "IBM Plex Sans", Arial', '#333'); txt(x, '27/10/26', 695, 152, hw(30), ink, b, 'doc_date');
+  txt(x, 'Vehicle', 40, 205, '600 18px "IBM Plex Sans", Arial', '#333'); txt(x, 'KL-12-Q-7316  Swift VXI (white)', 120, 207, hw(30), ink);
+  txt(x, 'Sl', 50, 276, '700 16px "IBM Plex Sans", Arial', '#333'); txt(x, 'Particulars', 130, 276, '700 16px "IBM Plex Sans", Arial', '#333');
+  txt(x, 'Qty', 560, 276, '700 16px "IBM Plex Sans", Arial', '#333'); txt(x, 'Rate', 660, 276, '700 16px "IBM Plex Sans", Arial', '#333'); txt(x, 'Amount', 820, 276, '700 16px "IBM Plex Sans", Arial', '#333');
+  const lines = [['Front bumper', '1', '6850', '6,850'], ['Head lamp assy RH', '1', '9400', '9,400'], ['Bonnet', '1', '11200', '11,200'], ['Radiator grill', '1', '2150', '2,150'],
+    ['Wind shield glass', '1', '7900', '7,900'], ['Bumper clips', '6', '45', '290'], ['Radiator', '1', '8600', '8,600']];
+  let y = 330; const jit = i => [(i * 37 % 7) - 3, (i * 53 % 5) - 2];
+  lines.forEach((l, i) => { const [jx, jy] = jit(i); txt(x, String(i + 1), 52 + jx, y + jy, hw(27), ink); txt(x, l[0], 130 + jx, y + jy, hw(28), ink, b, 'line_' + i); txt(x, l[1], 568 + jx, y + jy, hw(28), ink); txt(x, l[2], 655 + jx, y + jy, hw(28), ink); txt(x, l[3], 830 + jx, y + jy, hw(28), ink); y += 46; });
+  txt(x, 'Labour', 130, y + 4, hw(30), '#7A1E1E'); x.strokeStyle = ink; x.beginPath(); x.moveTo(130, y + 10); x.lineTo(225, y + 10); x.stroke(); y += 46;
+  const lab = [['R & R charges', '2,400'], ['Denting bonnet & apron', '3,500'], ['Painting (bonnet, bumper, apron)', '8,200']];
+  lab.forEach((l, i) => { const [jx, jy] = jit(i + 9); txt(x, String(i + 8), 52 + jx, y + jy, hw(27), ink); txt(x, l[0], 130 + jx, y + jy, hw(28), ink, b, 'line_' + (i + 7)); txt(x, l[1], 830 + jx, y + jy, hw(28), ink); y += 46; });
+  y += 20; x.strokeStyle = ink; x.lineWidth = 2; x.beginPath(); x.moveTo(760, y - 30); x.lineTo(960, y - 30); x.stroke();
+  txt(x, 'Total', 640, y + 8, hw(32), ink); txt(x, '60,490/-', 820, y + 10, hw(34), ink, b, 'stated_total');
+  txt(x, 'GST extra as applicable', 130, y + 60, hw(26), ink);
+  txt(x, 'For Green Valley Auto Works', 680, 1210, '600 16px "IBM Plex Sans", Arial', '#333');
+  x.strokeStyle = ink; x.lineWidth = 2; x.beginPath(); x.moveTo(700, 1180); x.bezierCurveTo(740, 1130, 770, 1200, 810, 1160); x.bezierCurveTo(840, 1135, 860, 1190, 900, 1170); x.stroke();
+  watermark(x, W, H); return { canvas: cv, boxes: b };
+}
+
+/* Pre-recorded readings for the sample documents. Used only when live AI is not available in this view. */
+const fv = (value, confidence = 0.98) => ({ value, confidence });
+const REPLAY = {
+  policy: { p1: { doc_type: 'policy', handwritten: false, quality: 'good', notes: 'Policy started 23/10/2026; check break-in conditions.', fields: {
+    policy_no: fv('4412/31/26/P/0087561'), insurer: fv('SAHYADRI GENERAL INSURANCE CO. LTD.'), insured_name: fv('SREEJITH K. NAIR'), period_from: fv('2026-10-23'), period_to: fv('2027-10-22'),
+    idv: fv(542000), policy_type: fv('Package Policy (Private Car)'), reg_no: fv('KL-12-Q-7316'), chassis_no: fv('MA3EWDE1S00F62915', .96), engine_no: fv('K12NP7142863', .96),
+    make_model: fv('MARUTI SUZUKI / SWIFT / VXI'), zero_dep: fv(false, .95), compulsory_excess: fv(1000), voluntary_excess: fv(0), ncb_percent: fv(20) }, line_items: [] } },
+  rc: { p1: { doc_type: 'rc', handwritten: false, quality: 'good', notes: 'Vehicle is hypothecated to State Bank of India.', fields: {
+    reg_no: fv('KL 12 Q 7316'), reg_date: fv('2021-03-16'), reg_valid_upto: fv('2036-03-15'), owner_name: fv('SREEJITH K NAIR'), chassis_no: fv('MA3EWDE1S00F62915', .97), engine_no: fv('K12NP7142863', .97),
+    maker: fv('MARUTI SUZUKI INDIA LTD'), model: fv('SWIFT VXI'), mfg_year: fv(2021), vehicle_class: fv('MOTOR CAR (LMV)'), body_type: fv('HATCHBACK'), fuel: fv('PETROL'), colour: fv('PEARL ARCTIC WHITE'),
+    seating: fv(5), financier: fv('STATE BANK OF INDIA'), rto: fv('RT OFFICE, WAYANAD') }, line_items: [] } },
+  dl: { p1: { doc_type: 'dl', handwritten: false, quality: 'good', notes: 'Holds MCWG and LMV.', fields: {
+    dl_no: fv('KL12 20180004471'), name: fv('SREEJITH K NAIR'), dob: fv('1990-06-14'), issue_date: fv('2018-02-09', .74), valid_upto: fv('2038-02-08'), transport_valid_upto: fv(null, 0),
+    cov: fv(['MCWG', 'LMV']), issuing_authority: fv('RTO WAYANAD') }, line_items: [] },
+    p2: { doc_type: 'dl', handwritten: false, quality: 'good', notes: 'Issue date confirmed from COV table.', fields: {
+    dl_no: fv('KL12 20180004471'), name: fv('SREEJITH K NAIR'), dob: fv('1990-06-14'), issue_date: fv('2018-02-09', .97), valid_upto: fv('2038-02-08'), transport_valid_upto: fv(null, 0),
+    cov: fv(['MCWG', 'LMV']), issuing_authority: fv('RTO WAYANAD') }, line_items: [] } },
+  estimate: { p1: { doc_type: 'estimate', handwritten: true, quality: 'good', notes: 'Handwritten; line 6 amount does not match qty × rate.', fields: {
+    garage_name: fv('GREEN VALLEY AUTO WORKS'), doc_no: fv('1187', .9), doc_date: fv('2026-10-27', .86), stated_total: fv(60490, .82) },
+    line_items: [L('Front bumper', 1, 6850, 6850, 'part', 'plastic', null, .9), L('Head lamp assy RH', 1, 9400, 9400, 'part', 'plastic', null, .86), L('Bonnet', 1, 11200, 11200, 'part', 'metal', null, .9),
+      L('Radiator grill', 1, 2150, 2150, 'part', 'plastic', null, .78), L('Wind shield glass', 1, 7900, 7900, 'part', 'glass', null, .84), L('Bumper clips', 6, 45, 290, 'part', 'plastic', null, .71),
+      L('Radiator', 1, 8600, 8600, 'part', 'metal', null, .88), L('R & R charges', null, null, 2400, 'labour', null, 'removal_refitting', .87), L('Denting bonnet & apron', null, null, 3500, 'labour', null, 'denting', .83),
+      L('Painting (bonnet, bumper, apron)', null, null, 8200, 'labour', null, 'painting', .85)] },
+    p2: { doc_type: 'estimate', handwritten: true, quality: 'good', notes: 'Garage wrote 290 for 6 × 45 (should be 270).', fields: {
+    garage_name: fv('GREEN VALLEY AUTO WORKS'), doc_no: fv('1187', .97), doc_date: fv('2026-10-27', .95), stated_total: fv(60490, .96) },
+    line_items: [L('Front bumper', 1, 6850, 6850, 'part', 'plastic'), L('Head lamp assy RH', 1, 9400, 9400, 'part', 'plastic'), L('Bonnet', 1, 11200, 11200, 'part', 'metal'),
+      L('Radiator grill', 1, 2150, 2150, 'part', 'plastic', null, .95), L('Wind shield glass', 1, 7900, 7900, 'part', 'glass'), L('Bumper clips', 6, 45, 290, 'part', 'plastic', null, .95),
+      L('Radiator', 1, 8600, 8600, 'part', 'metal'), L('R & R charges', null, null, 2400, 'labour', null, 'removal_refitting'), L('Denting bonnet & apron', null, null, 3500, 'labour', null, 'denting'),
+      L('Painting (bonnet, bumper, apron)', null, null, 8200, 'labour', null, 'painting')] } }
+};
+
+async function makeSampleDocs(claimId) {
+  try { await Promise.race([Promise.all(['28px Kalam', '600 20px "IBM Plex Sans"', '600 20px "IBM Plex Mono"', '700 30px Manrope'].map(f => document.fonts.load(f))), sleep(2500)]); } catch (e) { }
+  const defs = [['policy', 'Policy schedule.pdf', drawPolicy], ['rc', 'RC front.jpg', drawRC], ['dl', 'Driving licence.jpg', drawDL], ['estimate', 'Garage estimate (handwritten).jpg', drawEstimate]];
+  const c = byId(claimId);
+  for (const [key, name, fn] of defs) {
+    const { canvas, boxes } = fn();
+    const id = 'd-' + claimId + '-' + key;
+    const url = canvas.toDataURL('image/jpeg', 0.9);
+    state.docs[id] = { id, claimId, name, kind: 'sample', sampleKey: key, type: 'unknown', status: 'new', url, w: canvas.width, h: canvas.height, boxes, canvas, log: [] };
+    if (!c.docs.find(d => d.id === id)) c.docs.push({ id });
+  }
+  if (!state.docSel[claimId]) state.docSel[claimId] = 'd-' + claimId + '-policy';
+  paint();
+}
+function docBlobs(d) {
+  if (d.blobs) return Promise.resolve(d.blobs);
+  return new Promise((res, rej) => d.canvas.toBlob(bl => bl ? res(d.blobs = [bl]) : rej({ code: 'image_rejected' }), 'image/jpeg', 0.92));
+}
+
+/* ---------------- AI ---------------- */
+const SCHEMA = `policy: policy_no, insurer, insured_name, period_from, period_to, idv, policy_type, reg_no, chassis_no, engine_no, make_model, zero_dep, compulsory_excess, voluntary_excess, ncb_percent
+rc: reg_no, reg_date, reg_valid_upto, owner_name, chassis_no, engine_no, maker, model, mfg_year, vehicle_class, body_type, fuel, colour, seating, financier, rto
+dl: dl_no, name, dob, issue_date, valid_upto, transport_valid_upto, cov, issuing_authority
+claim_form: date_of_loss, time_of_loss, place_of_loss, intimation_date, driver_name, police_report, description
+estimate or bill: garage_name, doc_no, doc_date, stated_total (plus line_items)`;
+function buildPrompt(n) {
+  return `You are the document reader inside a motor-insurance survey app used by licensed surveyors in India. The attached image${n > 1 ? 's are the pages' : ' is a page'} of ONE document from a claim file.
+
+1. Decide doc_type: policy (policy schedule / certificate of insurance), rc (registration certificate), dl (driving licence), claim_form, estimate (garage repair estimate), bill (final repair invoice), or other.
+2. Extract the fields for that doc_type only:
+${SCHEMA}
+3. For estimate or bill, also return line_items: every row in order, each {"description": string, "qty": number|null, "rate": number|null, "amount": number|null, "kind": "part"|"labour", "material": "metal"|"plastic"|"fibreglass"|"glass"|"rubber_battery_tyre"|null, "labour_type": "removal_refitting"|"denting"|"painting"|"other"|null, "confidence": number}. Copy amounts exactly as written, even when the arithmetic is wrong. Set material to what that part is normally made of (bumper, grille, headlamp, clips, visor, mudguard: plastic; bonnet, door, fender, radiator, fork: metal; windshield: glass; battery, tyre, airbag: rubber_battery_tyre). Use null material for labour rows.
+
+Rules: copy text exactly as printed; never guess or fill in from general knowledge; a field that is absent or unreadable is {"value": null, "confidence": 0}. Dates as YYYY-MM-DD (Indian documents print DD/MM/YYYY). Money and counts as plain numbers with no commas or currency signs. zero_dep is true only when a zero / nil depreciation add-on is listed. cov is an array of class codes such as ["MCWG","LMV"]. For mfg_year give the year only. confidence is from 0 to 1: how sure you are that every character is read correctly.
+
+Reply with only this JSON:
+{"doc_type": "...", "handwritten": true or false, "quality": "good" or "poor", "fields": {"<key>": {"value": ..., "confidence": 0.0}}, "line_items": [], "notes": "one short sentence on anything a surveyor should check"}`;
+}
+/* Three ways to read documents:
+   'api'      – deployed (Vercel or dev_server.py): the page calls /api/extract, which calls Claude with your API key.
+   'artifact' – opened inside the Claude app: uses the app's built-in Claude connection.
+   'replay'   – nothing available: sample documents use recorded readings. */
+const inClaude = () => !!(window.claude && typeof window.claude.use === 'function');
+async function initAI() {
+  state.ai.mode = 'replay';
+  if (inClaude()) {
+    let fn = null;
+    try { fn = await window.claude.use('sample'); } catch (e) { fn = null; }
+    if (fn) {
+      const lim = await fn.limits().catch(() => null);
+      state.ai.fn = fn; state.ai.images = !!(lim && lim.images);
+      if (state.ai.images) state.ai.mode = 'artifact';
+    }
+    try { state.dl = await window.claude.use('downloads'); } catch (e) { state.dl = null; }
+  } else {
+    try {
+      const r = await fetch('/api/health', { cache: 'no-store' });
+      const j = r.ok ? await r.json() : null;
+      if (j && j.ok) state.ai.mode = 'api';
+      else if (j) state.ai.setup = 'Replay: add ANTHROPIC_API_KEY on the server';
+    } catch (e) { /* opened as a file, or no API deployed */ }
+  }
+  state.ai.live = state.ai.mode !== 'replay';
+  state.ai.note = state.ai.mode === 'api' ? 'Live AI (Claude API)' : state.ai.mode === 'artifact' ? 'Live AI (Claude app)' : (state.ai.setup || 'Replay: live AI not connected');
+  state.ai.checked = true; paint();
+}
+const canDownload = () => !!state.dl || !inClaude();
+async function saveFile(filename, blob) {
+  if (state.dl) return state.dl.save({ filename, data: blob });
+  const u = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+}
+function getCode() { try { return localStorage.getItem('surveyor_access_code') || ''; } catch (e) { return ''; } }
+function askCode() {
+  $('#modal').innerHTML = `<div class="modal" data-act="closemodal"><form class="mbox" data-stop="1" onsubmit="return false"><h2>Team access code</h2>
+    <p class="muted" style="margin-top:0">This deployment asks for a code before it uses Claude, so the link can't run up your API bill. Ask whoever set it up.</p>
+    <label class="fld"><span class="lb">Access code</span><input id="k-code" type="password" autocomplete="off"></label>
+    <div class="mfoot"><button type="button" class="btn" data-act="closemodal">Cancel</button><button type="button" class="btn pri" data-act="savecode">Save</button></div></form></div>`;
+  setTimeout(() => $('#k-code') && $('#k-code').focus(), 30);
+}
+const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+async function api(path, body) {
+  let res;
+  try { res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-access-code': getCode() }, body: JSON.stringify(body) }); }
+  catch (e) { throw { code: 'upstream_error' }; }
+  if (res.status === 401) { askCode(); throw { code: 'need_code' }; }
+  if (res.status === 413) throw { code: 'image_rejected' };
+  if (res.status === 429) throw { code: 'rate_limited' };
+  const j = await res.json().catch(() => null);
+  if (!res.ok || !j) throw { code: (j && j.code) || 'upstream_error' };
+  return j;
+}
+async function runModel(d, tier, pass) {
+  if (state.ai.mode === 'api') {
+    const blobs = await docBlobs(d);
+    const images = await Promise.all(blobs.map(async b => ({ media_type: 'image/jpeg', data: await b64(b) })));
+    const r = await api('/api/extract', { images, tier });
+    r.fields = r.fields || {}; r.line_items = Array.isArray(r.line_items) ? r.line_items : [];
+    return r;
+  }
+  if (state.ai.mode === 'artifact') {
+    try {
+      const blobs = await docBlobs(d);
+      const r = await state.ai.fn.json(buildPrompt(blobs.length), { images: blobs, modelTier: tier });
+      if (!r || typeof r !== 'object') throw { code: 'invalid_json' };
+      r.fields = r.fields || {}; r.line_items = Array.isArray(r.line_items) ? r.line_items : [];
+      return r;
+    } catch (e) {
+      if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed', 'images_unavailable'].includes(e && e.code)) {
+        state.ai.live = false; state.ai.mode = 'replay'; state.ai.note = e.code === 'not_granted' ? 'Replay: Claude access not allowed' : 'Replay: live AI unavailable';
+        toast('Live AI is off in this view. Sample documents will use recorded readings.');
+        if (!d.sampleKey) throw e;
+      } else throw e;
+    }
+  }
+  if (d.sampleKey && REPLAY[d.sampleKey]) {
+    await sleep(tier === 'quick' ? 900 + Math.random() * 600 : 1800 + Math.random() * 900);
+    const R = REPLAY[d.sampleKey];
+    return JSON.parse(JSON.stringify(pass === 2 && R.p2 ? R.p2 : R.p1));
+  }
+  throw { code: 'no_ai' };
+}
+function lineIssue(l) {
+  if (l && l.qty != null && l.rate != null && l.amount != null && Math.abs(l.qty * l.rate - l.amount) > 1) return `${l.qty} × ${l.rate} = ${(l.qty * l.rate).toLocaleString('en-IN')}, written ${Number(l.amount).toLocaleString('en-IN')}`;
+  return null;
+}
+function escalationReasons(r) {
+  const out = [];
+  if (r.handwritten) out.push('handwritten');
+  const low = Object.entries(r.fields || {}).filter(([, f]) => f && f.value != null && f.value !== '' && (f.confidence ?? 1) < 0.85).length
+    + (r.line_items || []).filter(l => (l.confidence ?? 1) < 0.85).length;
+  if (low) out.push(`${low} low-confidence value${low > 1 ? 's' : ''}`);
+  const bad = (r.line_items || []).filter(lineIssue).length;
+  if (bad) out.push(`${bad} line total${bad > 1 ? 's' : ''} not adding up`);
+  if (r.quality === 'poor') out.push('poor image quality');
+  return out;
+}
+function mergePasses(r1, r2) {
+  const out = JSON.parse(JSON.stringify(r2));
+  out.agree = 0; out.disagree = [];
+  for (const [k, f2] of Object.entries(out.fields || {})) {
+    const f1 = (r1.fields || {})[k];
+    if (!f1 || f2 == null) continue;
+    if (norm(JSON.stringify(f1.value)) === norm(JSON.stringify(f2.value))) { f2.confidence = Math.max(f1.confidence || 0, f2.confidence || 0); f2.agreed = true; out.agree++; }
+    else { f2.firstRead = f1.value; f2.confidence = Math.min(f2.confidence ?? 0.6, 0.6); out.disagree.push(k); }
+  }
+  (out.line_items || []).forEach((l, i) => { const a = (r1.line_items || [])[i]; if (a && Number(a.amount) === Number(l.amount)) { l.confidence = Math.max(a.confidence || 0, l.confidence || 0); l.agreed = true; } });
+  return out;
+}
+const coerce = (v, type) => {
+  if (v == null || v === '') return null;
+  if (type === 'num') { const n = Number(String(v).replace(/[^\d.\-]/g, '')); return isNaN(n) ? null : n; }
+  if (type === 'bool') return v === true || /^(true|yes|y)$/i.test(String(v));
+  if (type === 'list') return Array.isArray(v) ? v.map(String) : String(v).split(/[,/ ]+/).filter(Boolean);
+  if (type === 'date') { const s = String(v); if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10); const m = s.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/); if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; } return s; }
+  return String(v);
+};
+function applyResult(c, d, r) {
+  const t = r.doc_type;
+  let filled = 0;
+  const sec = DOC_TO_SEC[t];
+  if (sec) {
+    for (const [k, , type] of SECTIONS[sec].fields) {
+      const f = r.fields[k]; if (!f || f.value == null || f.value === '' || (Array.isArray(f.value) && !f.value.length)) continue;
+      const cur = c.f[sec][k]; if (cur.status === 'edited' || cur.status === 'verified') continue;
+      const conf = f.confidence ?? 0.9; const chk = conf < 0.8 || f.firstRead !== undefined;
+      c.f[sec][k] = F(coerce(f.value, type), chk ? 'check' : 'ai', conf, d.id, f.firstRead !== undefined ? `Two reads differ: first read "${Array.isArray(f.firstRead) ? f.firstRead.join(', ') : f.firstRead}"` : (conf < 0.8 ? 'Low confidence: check against the document' : null));
+      filled++;
+    }
+    if (sec === 'policy' && c.f.policy.insurer.v && !c.insurer) c.insurer = c.f.policy.insurer.v;
+    if (sec === 'rc') { const v = [c.f.rc.maker.v, c.f.rc.model.v].filter(Boolean).join(' '); if (v && !c.vehicle) c.vehicle = v; }
+  } else if (t === 'estimate' || t === 'bill') {
+    const g = k => (r.fields[k] || {}).value ?? null;
+    const lines = (r.line_items || []).map(l => ({ ...l, qty: l.qty == null ? null : Number(l.qty), rate: l.rate == null ? null : Number(l.rate), amount: l.amount == null ? null : Number(l.amount) }));
+    const obj = { garage: g('garage_name'), no: g('doc_no'), date: coerce(g('doc_date'), 'date'), statedTotal: coerce(g('stated_total'), 'num'), lines, src: d.id };
+    c[t] = obj; filled = lines.length + 4;
+    if (t === 'estimate' && !c.assess.rows.length) buildAssessment(c);
+    if (t === 'bill' && !c.billReceived) { c.billReceived = todayISO(); if (c.stage === 'wip' || c.stage === 'pending') c.stage = 'report'; }
+  }
+  return filled;
+}
+async function readDoc(c, d) {
+  if (d.busy || d.status === 'done') return;
+  d.busy = true; d.err = null; d.status = 'fast'; paint();
+  const lab = d.name;
+  try {
+    const t0 = performance.now();
+    const r1 = await runModel(d, 'quick', 1);
+    const s1 = ((performance.now() - t0) / 1000).toFixed(1);
+    addLog(c, `${lab}: fast model read it as ${DOC_LABEL[r1.doc_type] || r1.doc_type} in ${s1} s.`, 'ai');
+    let final = r1;
+    const why = escalationReasons(r1);
+    if (why.length) {
+      d.status = 'strong'; addLog(c, `${lab}: ${why.join(', ')} → re-reading with the stronger model.`, 'route'); paint();
+      const t1 = performance.now();
+      const r2 = await runModel(d, 'default', 2);
+      final = mergePasses(r1, r2);
+      addLog(c, `${lab}: stronger model done in ${((performance.now() - t1) / 1000).toFixed(1)} s · ${final.agree} values confirmed by both reads${final.disagree.length ? ` · ${final.disagree.length} differ (flagged)` : ''}.`, 'ai');
+    }
+    d.result = final; d.type = final.doc_type || 'other'; d.passes = why.length ? 2 : 1;
+    const n = applyResult(c, d, final);
+    d.filled = n; d.status = 'done';
+    const issues = (final.line_items || []).map((l, i) => [i, lineIssue(l)]).filter(x => x[1]);
+    issues.forEach(([i, s]) => addLog(c, `${lab}: line ${i + 1} (${final.line_items[i].description}): ${s}.`, 'warn'));
+    if (final.notes) addLog(c, `${lab}: ${final.notes}`, 'note');
+  } catch (e) {
+    d.status = 'failed';
+    d.err = e && e.code === 'no_ai' ? 'Live AI is needed to read your own files. Run the app with an ANTHROPIC_API_KEY (see README).' : errText(e);
+    addLog(c, `${lab}: ${d.err}`, 'bad');
+  }
+  d.busy = false; paint();
+}
+function errText(e) {
+  const m = { need_code: 'Enter the team access code, then try again.', not_configured: 'The server has no ANTHROPIC_API_KEY set.', rate_limited: 'Too many requests right now. Wait a minute and try again.', image_rejected: 'This file could not be read as an image. Try a JPG or PNG photo.', refused: 'Claude declined to read this file.', invalid_json: 'The reading came back incomplete. Try again.', session_expired: 'Your Claude session expired. Sign in again.', upstream_error: 'Connection problem. Try again.', empty_completion: 'No reading came back. Try again.' };
+  return m[e && e.code] || 'Could not read this document. Try again.';
+}
+async function readAll(c) {
+  const list = c.docs.map(x => state.docs[x.id]).filter(d => d && d.status !== 'done' && !d.busy);
+  if (!list.length) { toast('All documents are already read.'); return; }
+  for (const d of list) await readDoc(c, d);
+  toast(`${list.length} document${list.length > 1 ? 's' : ''} read. Review the amber fields.`);
+}
+function addLog(c, t, k = 'info') { c.log.push({ t, k, at: nowTime() }); }
+
+/* uploads (images + PDF) */
+function loadScript(src) { return new Promise((res, rej) => { if ($(`script[src="${src}"]`)) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('load ' + src)); document.head.appendChild(s); }); }
+async function fileToPages(file) {
+  if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+    await loadScript('vendor/pdfjs-3.11.174.worker.min.js');
+    await loadScript('vendor/pdfjs-3.11.174.min.js');
+    const pdf = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+    const out = [];
+    for (let p = 1; p <= Math.min(pdf.numPages, 3); p++) {
+      const page = await pdf.getPage(p); const vp0 = page.getViewport({ scale: 1 }); const vp = page.getViewport({ scale: 1400 / vp0.width });
+      const cv = mk(vp.width, vp.height); await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise; out.push(cv);
+    }
+    return out;
+  }
+  const bmp = await createImageBitmap(file);
+  const s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const cv = mk(Math.round(bmp.width * s), Math.round(bmp.height * s)); cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height); return [cv];
+}
+async function addUploads(c, files, autoRead = true) {
+  const added = [];
+  for (const file of files) {
+    try {
+      const pages = await fileToPages(file);
+      const blobs = await Promise.all(pages.map(cv => new Promise(r => cv.toBlob(r, 'image/jpeg', 0.9))));
+      const id = nid('d-up');
+      state.docs[id] = { id, claimId: c.id, name: file.name.length > 34 ? file.name.slice(0, 31) + '…' : file.name, kind: 'upload', type: 'unknown', status: 'new', url: pages[0].toDataURL('image/jpeg', 0.85), w: pages[0].width, h: pages[0].height, boxes: {}, blobs, pages: pages.length, log: [] };
+      c.docs.push({ id }); added.push(state.docs[id]); state.docSel[c.id] = id;
+    } catch (e) { toast(`Could not open ${file.name}. Use a JPG, PNG or PDF.`); }
+  }
+  paint();
+  if (autoRead) for (const d of added) await readDoc(c, d);
+}
+
+/* ---------------- checks (rules engine) ---------------- */
+function requiredCov(vclass) {
+  const v = String(vclass || '').toUpperCase();
+  if (!v) return null;
+  if (/GOODS|TRANSPORT|LGV|HGV|MGV|HPMV|BUS|TAXI|MAXI|CAB|PASSENGER/.test(v)) return ['TRANS', 'TRANSPORT', 'LGV', 'HGV', 'HMV', 'HPMV', 'HTV', 'MGV', 'MPMV'];
+  if (/2WN|M-CYCLE|SCOOTER|MOTOR CYCLE|MOPED|2W/.test(v)) return /WITHOUT GEAR|MOPED|SCOOTER/.test(v) ? ['MCWG', 'MCWOG', 'MC EX50CC'] : ['MCWG', 'MC WITH GEAR'];
+  if (/LMV|MOTOR CAR|CAR|JEEP/.test(v)) return ['LMV', 'LMV-NT', 'TRANS', 'LMV-TR'];
+  return null;
+}
+function nameMatch(a, b) {
+  const t = s => String(s || '').toUpperCase().replace(/[^A-Z ]/g, ' ').split(/\s+/).filter(w => w.length > 1 && !['MR', 'MS', 'MRS', 'DR', 'SMT', 'SRI', 'SHRI'].includes(w));
+  const A = new Set(t(a)), B = new Set(t(b)); if (!A.size || !B.size) return null;
+  const inter = [...A].filter(x => B.has(x)).length; return inter / Math.min(A.size, B.size) >= 0.66;
+}
+function metalPct(age) { for (const s of state.settings.slabs) if (age <= s.upto) return s.pct; return 50; }
+function vehicleAge(c) {
+  const doa = c.f.loss.date_of_loss.v; let reg = c.f.rc.reg_date.v;
+  if (!reg && c.f.rc.mfg_year.v) reg = `${c.f.rc.mfg_year.v}-01-01`;
+  if (!doa || !reg) return null; return Math.max(0, years(reg, doa));
+}
+function checks(c) {
+  const P = c.f.policy, R = c.f.rc, D = c.f.dl, Ls = c.f.loss, S = state.settings, out = [];
+  const add = (lvl, title, detail, sec) => out.push({ lvl, title, detail, sec });
+  const doa = Ls.date_of_loss.v;
+  if (doa && P.period_from.v && P.period_to.v) {
+    if (doa < P.period_from.v || doa > P.period_to.v) add('bad', 'Accident date is outside the policy period', `Loss ${dmy(doa)} · cover ${dmy(P.period_from.v)} to ${dmy(P.period_to.v)}`, 'policy');
+    else {
+      const gap = days(P.period_from.v, doa);
+      if (gap <= S.breakInDays) add('warn', `Policy started ${gap} day${gap === 1 ? '' : 's'} before the accident`, 'Check for a break in insurance and the pre-inspection report.', 'policy');
+      else add('ok', 'Accident date is within the policy period', `${dmy(P.period_from.v)} to ${dmy(P.period_to.v)}`, 'policy');
+    }
+  } else add('info', 'Policy period or accident date missing', 'Read the policy schedule to check cover on the date of loss.', 'policy');
+  if (doa && D.valid_upto.v) {
+    if (D.issue_date.v && D.issue_date.v > doa) add('bad', 'Driving licence issued after the accident', `Issued ${dmy(D.issue_date.v)}`, 'dl');
+    else if (D.valid_upto.v < doa && !(D.transport_valid_upto.v && D.transport_valid_upto.v >= doa)) add('bad', 'Driving licence had expired on the date of loss', `Valid up to ${dmy(D.valid_upto.v)}`, 'dl');
+    else add('ok', 'Driving licence valid on the date of loss', `Valid up to ${dmy(D.valid_upto.v)}`, 'dl');
+  } else if (doa) add('info', 'Driving licence not read yet', 'Read the DL to check validity and class.', 'dl');
+  const need = requiredCov(R.vehicle_class.v);
+  if (need && D.cov.v && D.cov.v.length) {
+    const has = D.cov.v.map(x => String(x).toUpperCase());
+    if (has.some(h => need.some(n => h.includes(n)))) add('ok', 'Licence class covers this vehicle', `${R.vehicle_class.v} · DL: ${has.join(', ')}`, 'dl');
+    else add('bad', 'Licence class does not cover this vehicle', `${R.vehicle_class.v} needs ${need[0]} · DL has ${has.join(', ')}`, 'dl');
+    if (need[0] === 'TRANS' && !D.transport_valid_upto.v) add('bad', 'No transport endorsement on the licence', 'Commercial vehicles need a valid transport licence.', 'dl');
+  }
+  if (R.owner_name.v && P.insured_name.v) {
+    const m = nameMatch(R.owner_name.v, P.insured_name.v);
+    if (m) add('ok', 'RC owner matches the insured', R.owner_name.v, 'rc');
+    else add('warn', 'RC owner and insured name differ', `RC: ${R.owner_name.v} · Policy: ${P.insured_name.v}. Check for a transfer of ownership not endorsed on the policy.`, 'rc');
+  }
+  if (R.reg_no.v && P.reg_no.v && norm(R.reg_no.v) !== norm(P.reg_no.v)) add('bad', 'Registration number differs between RC and policy', `RC ${R.reg_no.v} · Policy ${P.reg_no.v}`, 'rc');
+  for (const [k, lab] of [['chassis_no', 'Chassis'], ['engine_no', 'Engine']]) {
+    if (R[k].v && P[k].v) {
+      if (norm(R[k].v) === norm(P[k].v)) add('ok', `${lab} number matches on RC and policy`, R[k].v, 'rc');
+      else add('bad', `${lab} number differs between RC and policy`, `RC ${R[k].v} · Policy ${P[k].v}`, 'rc');
+    }
+  }
+  if (doa && R.reg_valid_upto.v && R.reg_valid_upto.v < doa) add('bad', 'Registration had expired on the date of loss', `Valid up to ${dmy(R.reg_valid_upto.v)}`, 'rc');
+  if (R.financier.v && !/^(NIL|NONE|NA|N\/A|-)$/i.test(String(R.financier.v).trim())) add('info', `Hypothecated to ${R.financier.v}`, 'Settlement may need the financier\'s consent.', 'rc');
+  if (doa && Ls.intimation_date.v) { const g = days(doa, Ls.intimation_date.v); if (g > S.intimationDays) add('warn', `Claim intimated ${g} days after the accident`, 'Check the reason for the delay.', 'loss'); }
+  const E = c.estimate;
+  if (E) {
+    E.lines.forEach((l, i) => { const s = lineIssue(l); if (s) add('warn', `Estimate line ${i + 1} does not add up`, `${l.description}: ${s}`, 'estimate'); });
+    const sum = E.lines.reduce((a, l) => a + (Number(l.amount) || 0), 0);
+    if (E.statedTotal != null && Math.abs(sum - E.statedTotal) > 1) add('warn', 'Estimate total does not match its lines', `Lines add up to ${inr(sum)} · written ${inr(E.statedTotal)}`, 'estimate');
+    const idv = P.idv.v, et = estTotal(c);
+    if (idv && et) { const pct = et / idv * 100; if (pct >= S.idvWarnPct) add('warn', `Estimate is ${pct.toFixed(1)}% of IDV`, `Above ${S.idvWarnPct}% · consider total loss / net of salvage basis.`, 'estimate'); else add('ok', `Estimate is ${pct.toFixed(1)}% of IDV`, `${inr(et)} of ${inr(idv)}`, 'estimate'); }
+  }
+  if (P.zero_dep.v === true) add('info', 'Zero-depreciation add-on on the policy', 'No depreciation on parts.', 'policy');
+  return out;
+}
+
+/* ---------------- assessment ---------------- */
+function buildAssessment(c) {
+  const E = c.estimate; if (!E) return;
+  c.assess.rows = E.lines.map((l, i) => {
+    const iss = lineIssue(l);
+    return { id: nid('r'), line: i, desc: l.description, kind: l.kind === 'labour' ? 'labour' : 'part', material: l.material || (l.kind === 'labour' ? null : 'metal'), labour: l.labour_type || (l.kind === 'labour' ? 'other' : null),
+      est: Number(l.amount) || 0, assessed: iss ? Math.round(l.qty * l.rate) : (Number(l.amount) || 0), note: iss ? 'Arithmetic corrected' : '' };
+  });
+}
+function estTotal(c) { const E = c.estimate; if (!E) return null; return E.statedTotal ?? E.lines.reduce((a, l) => a + (Number(l.amount) || 0), 0); }
+function compute(c) {
+  const S = state.settings, age = vehicleAge(c), mp = age == null ? null : metalPct(age);
+  const zero = c.assess.zeroDep ?? (c.f.policy.zero_dep.v === true);
+  const rows = c.assess.rows.map(r => {
+    let dep = 0;
+    if (r.kind === 'part' && !zero) dep = r.material === 'metal' ? (mp ?? 0) : (S.material[r.material] ?? 0);
+    const depAmt = r.kind === 'part' ? r.assessed * dep / 100 : 0;
+    const net = r.assessed - depAmt;
+    const gst = net * (r.kind === 'part' ? S.gstParts : S.gstLabour) / 100;
+    return { ...r, dep, depAmt, net, gst };
+  });
+  const parts = rows.filter(r => r.kind === 'part'), lab = rows.filter(r => r.kind === 'labour');
+  const t = { age, metal: mp, zero, rows,
+    partsEst: parts.reduce((a, r) => a + r.est, 0), partsAss: parts.reduce((a, r) => a + r.assessed, 0), partsDep: parts.reduce((a, r) => a + r.depAmt, 0), partsNet: parts.reduce((a, r) => a + r.net, 0), partsGst: parts.reduce((a, r) => a + r.gst, 0),
+    labEst: lab.reduce((a, r) => a + r.est, 0), labAss: lab.reduce((a, r) => a + r.assessed, 0), labGst: lab.reduce((a, r) => a + r.gst, 0) };
+  t.excess = c.assess.excess ?? ((c.f.policy.compulsory_excess.v || 0) + (c.f.policy.voluntary_excess.v || 0));
+  t.salvage = Number(c.assess.salvage) || 0;
+  t.gross = t.partsNet + t.partsGst + t.labAss + t.labGst;
+  t.net = rows.length ? Math.max(0, t.gross - t.excess - t.salvage) : null;
+  return t;
+}
+
+/* ---------------- helpers ---------------- */
+const byId = id => state.claims.find(c => c.id === id);
+function column(c) {
+  if (c.stage === 'pending') return 'pending';
+  if (c.stage === 'wip') return (!c.billReceived && c.surveyDate && days(c.surveyDate, todayISO()) > state.settings.reviewDays) ? 'review' : 'wip';
+  return c.stage;
+}
+function fieldStats(c) {
+  let n = 0, ai = 0, chk = 0;
+  for (const sec of Object.keys(SECTIONS)) for (const [k] of SECTIONS[sec].fields) { const f = c.f[sec][k]; if (f.v != null && f.v !== '') n++; if (['ai', 'verified', 'check'].includes(f.status) && f.src !== 'manual') ai++; if (f.status === 'check' || f.status === 'mismatch') chk++; }
+  return { n, ai, chk };
+}
+function plate(reg, lg) { return `<span class="plate${lg ? ' lg' : ''}"><b>IND</b><span>${esc(reg || 'NEW')}</span></span>`; }
+function toast(msg) { const t = document.createElement('div'); t.textContent = msg; $('#toast').appendChild(t); setTimeout(() => t.remove(), 3800); }
+function setHash() { let h = state.mode === 'mobile' ? 'mobile' : state.view === 'claim' ? 'claim-' + state.claimId : state.view; try { if (location.hash !== '#' + h) history.replaceState(null, '', '#' + h); } catch (e) { } }
+
+/* ---------------- render: shell ---------------- */
+let mounted = false;
+function paint() {
+  const keep = {}; $$('[data-keep]').forEach(el => keep[el.dataset.keep] = el.scrollTop);
+  const wy = window.scrollY;
+  const ae = document.activeElement, aeId = ae && ae.id;
+  $('#app').innerHTML = shell();
+  $$('[data-keep]').forEach(el => { if (keep[el.dataset.keep] != null) el.scrollTop = keep[el.dataset.keep]; });
+  if (mounted) window.scrollTo(0, wy);
+  if (aeId && aeId.startsWith('k-')) { const el = document.getElementById(aeId); if (el) el.focus({ preventScroll: true }); }
+  mounted = true; setHash(); drawHL();
+}
+function shell() {
+  const live = state.ai.live, dotc = !state.ai.checked ? '' : live ? 'live' : 'replay';
+  return `<header class="top">
+    <div class="logo"><i aria-hidden="true">S</i>Surveyor.ai</div>
+    <div class="seg" role="group" aria-label="Choose app">
+      <button id="k-mode-web" data-act="mode" data-v="web" aria-pressed="${state.mode === 'web'}">${ic('desk')}Office web app</button>
+      <button id="k-mode-mob" data-act="mode" data-v="mobile" aria-pressed="${state.mode === 'mobile'}">${ic('phone')}Surveyor mobile app</button>
+    </div>
+    <div class="grow"></div>
+    <span class="aimode" title="Live: documents are read by Claude. Replay: the sample documents use recorded readings; your own files need live AI."><span class="dot ${dotc}"></span>${esc(state.ai.note)}</span>
+    <button class="btn sm ghost" data-act="reset" title="Restore the demo data">${ic('reset')}Reset demo</button>
+  </header>
+  ${state.mode === 'web' ? webApp() : mobileApp()}`;
+}
+function webApp() {
+  const v = state.view;
+  const nav = [['board', 'Claims board', 'board'], ['dashboard', 'Dashboard', 'chart'], ['rules', 'Rules & templates', 'rules']];
+  return `<div class="web">
+    <nav class="side" aria-label="Sections">${nav.map(([k, l, i]) => `<button data-act="view" data-v="${k}" ${v === k || (k === 'board' && v === 'claim') ? 'aria-current="page"' : ''}>${ic(i)}${l}</button>`).join('')}
+      <div class="foot">Demo with invented people, vehicles and documents. Sahyadri General Insurance is fictional.</div></nav>
+    <main class="view">${v === 'board' ? boardView() : v === 'claim' ? claimView() : v === 'dashboard' ? dashView() : rulesView()}</main>
+  </div>`;
+}
+
+/* ---------------- board ---------------- */
+function boardView() {
+  const cols = [['pending', 'Survey pending', 'New intimations. Set a survey date to start.'], ['wip', 'Work in progress', 'Surveyed. Waiting for the repair bill.'], ['review', 'To review · bill not received', `Surveyed more than ${state.settings.reviewDays} days ago, no bill yet.`], ['report', 'Report pending', 'Bill received. Ready to assess.'], ['generated', 'Report generated', 'Sent to insurer.']];
+  const q = state.q.trim().toLowerCase();
+  const list = state.claims.filter(c => !q || [c.reg, c.vehicle, c.insurer, c.garage, c.place, c.ref].join(' ').toLowerCase().includes(q));
+  return `<div class="vhead"><h1>Claims board</h1><span class="muted">${state.claims.length} claims</span><div class="grow"></div>
+    <label class="search">${ic('search')}<span class="sr">Search claims</span><input id="k-search" data-input="q" placeholder="Vehicle no., insurer, garage" value="${esc(state.q)}"></label>
+    <button class="btn pri" data-act="newclaim">${ic('plus')}New claim</button></div>
+    <div class="board">${cols.map(([k, t, h]) => { const cs = list.filter(c => column(c) === k); return `<section class="col" aria-label="${esc(t)}"><h2>${t}<small>${cs.length}</small></h2><div class="hint">${h}</div>${cs.map(card).join('') || '<div class="muted" style="font-size:12px;padding:6px 4px">No claims</div>'}</section>`; }).join('')}</div>`;
+}
+function card(c) {
+  const ch = checks(c), bad = ch.filter(x => x.lvl === 'bad').length, warn = ch.filter(x => x.lvl === 'warn').length;
+  const unread = c.docs.map(x => state.docs[x.id]).filter(d => d && d.status !== 'done').length;
+  const st = fieldStats(c);
+  const age = days(c.entrusted, todayISO());
+  const chips = [];
+  if (c.hero && unread) chips.push(`<span class="chip ai">${ic('spark')}Start here: ${unread} documents to read</span>`);
+  else if (unread) chips.push(`<span class="chip ai">${unread} docs unread</span>`);
+  if (c.docsPending) chips.push('<span class="chip bad">Documents pending</span>');
+  if (st.ai > 4) chips.push(`<span class="chip">${st.ai} fields by AI</span>`);
+  if (bad) chips.push(`<span class="chip bad">${bad} issue${bad > 1 ? 's' : ''}</span>`);
+  if (warn) chips.push(`<span class="chip warn">${warn} to check</span>`);
+  if (c.billReceived && c.stage !== 'generated') chips.push(`<span class="chip ok">Bill ${dmy(c.billReceived).slice(0, 5)}</span>`);
+  return `<button class="card${c.hero && unread ? ' hero' : ''}" data-act="open" data-id="${c.id}">
+    <div class="r1">${plate(c.reg)}<span class="muted" style="font-size:11.5px">${age >= 0 ? age + 'd' : ''}</span></div>
+    <div class="veh">${esc(c.vehicle || 'Vehicle not known yet')}</div>
+    <div class="meta">${esc(c.insurer || '')}<br>${esc(c.garage)}${c.place ? ', ' + esc(c.place) : ''}</div>
+    ${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}</button>`;
+}
+
+/* ---------------- claim workspace ---------------- */
+function claimView() {
+  const c = byId(state.claimId); if (!c) return '<p>Claim not found.</p>';
+  const ch = checks(c), bad = ch.filter(x => x.lvl === 'bad'), warn = ch.filter(x => x.lvl === 'warn'), ok = ch.filter(x => x.lvl === 'ok');
+  const stages = [['pending', 'Survey pending'], ['wip', 'Work in progress'], ['report', 'Report pending'], ['generated', 'Report generated']];
+  const si = stages.findIndex(s => s[0] === c.stage);
+  const unread = c.docs.map(x => state.docs[x.id]).filter(d => d && d.status !== 'done' && !d.busy).length;
+  return `<div class="chead">
+      <button class="btn sm ghost" data-act="view" data-v="board" aria-label="Back to board">${ic('back')}</button>
+      ${plate(c.reg, true)}
+      <div class="who"><span class="t">${esc(c.vehicle || 'New claim')}</span><span class="muted" style="font-size:12.5px">${esc(c.insurer || 'Insurer not set')} · ${esc(c.ref)}${c.claimNo ? ' · Claim ' + esc(c.claimNo) : ''}</span></div>
+      <div class="steps" aria-label="Stage">${stages.map(([k, l], i) => `<span class="${i < si ? 'done' : i === si ? 'on' : ''}">${l}</span>`).join('')}</div>
+      <div class="grow"></div>
+      <div class="stagebox">
+        <label for="k-sd">Survey date<input type="date" id="k-sd" data-stage="surveyDate" value="${esc(c.surveyDate || '')}"></label>
+        <label for="k-br">Bill received<input type="date" id="k-br" data-stage="billReceived" value="${esc(c.billReceived || '')}"></label>
+      </div>
+    </div>
+    <details class="health" id="health" ${bad.length || warn.length ? 'open' : ''}>${healthHTML(c, ch)}</details>
+    <div class="cbody">
+      <section class="pane docs" aria-label="Documents">
+        <div class="bar"><h2>Documents</h2>
+          ${unread ? `<button class="btn sm pri" data-act="readall">${ic('spark')}Read ${unread} with AI</button>` : ''}
+          <label class="btn sm filebtn">${ic('up')}Upload<input type="file" id="k-up" data-upload="${c.id}" multiple accept="image/*,application/pdf"></label>
+        </div>
+        <div class="dlist" data-keep="dlist">${c.docs.map(x => thumb(c, x)).join('') || ''}</div>
+        <div class="pvwrap" data-keep="pv" id="pv">${pvHTML(c)}</div>
+        ${c.log.length ? `<div class="ailog" data-keep="log"><h3>AI activity</h3><ol>${c.log.slice(-12).map(l => `<li>${l.at ? `<span class="muted">${l.at}</span> ` : ''}${esc(l.t)}</li>`).join('')}</ol></div>` : ''}
+      </section>
+      <section class="pane" aria-label="Claim form">
+        <div class="tabs" role="tablist" id="tabs">${tabsHTML(c, ch)}</div>
+        <div class="tabc" id="tabc">${tabContent(c)}</div>
+      </section>
+    </div>
+    <div class="totals" id="totals">${totalsHTML(c)}</div>`;
+}
+function healthHTML(c, ch) {
+  const bad = ch.filter(x => x.lvl === 'bad'), warn = ch.filter(x => x.lvl === 'warn'), ok = ch.filter(x => x.lvl === 'ok'), info = ch.filter(x => x.lvl === 'info');
+  const icon = l => ic(l === 'ok' ? 'check' : l === 'bad' ? 'bad' : l === 'warn' ? 'warn' : 'info');
+  const order = [...bad, ...warn, ...info];
+  const passed = ok.length ? `<li class="ok" style="grid-column:1/-1">${icon('ok')}<div><b>${ok.length} checks passed</b><small>${ok.map(x => esc(x.title)).join(' · ')}</small></div></li>` : '';
+  return `<summary><h2>Claim checks</h2>
+    ${bad.length ? `<span class="chip bad">${bad.length} problem${bad.length > 1 ? 's' : ''}</span>` : ''}${warn.length ? `<span class="chip warn">${warn.length} to check</span>` : ''}<span class="chip ok">${ok.length} passed</span>${info.length ? `<span class="chip">${info.length} notes</span>` : ''}
+    <span class="muted" style="font-size:12px">Dates, licence, ownership, numbers and arithmetic, re-checked on every change</span></summary>
+    <ul>${order.map(x => `<li class="${x.lvl}">${icon(x.lvl)}<div><b>${esc(x.title)}</b><small>${esc(x.detail || '')}</small></div></li>`).join('')}${passed}</ul>`;
+}
+function thumb(c, x) {
+  const d = state.docs[x.id];
+  const sel = state.docSel[c.id] === x.id;
+  if (!d) return '';
+  const st = d.status === 'fast' ? '<span class="spin"></span>Fast model…' : d.status === 'strong' ? '<span class="spin"></span>Stronger model…' : d.status === 'done' ? `${ic('check')}${esc(DOC_LABEL[d.type] || d.type)}${d.passes === 2 ? ' · 2 reads' : ''}` : d.status === 'failed' ? `<span style="color:var(--bad)">Not read</span>` : 'Not read yet';
+  return `<button class="dthumb" data-act="seldoc" data-id="${d.id}" aria-pressed="${sel}"><span class="im" style="${d.url ? `background-image:url(${d.url})` : ''}"></span><span class="nm" title="${esc(d.name)}">${esc(d.name)}</span><span class="st">${st}</span></button>`;
+}
+function pvHTML(c) {
+  const id = state.docSel[c.id] || (c.docs[0] && c.docs[0].id);
+  const d = id && state.docs[id];
+  if (!c.docs.length) return `<div class="pvempty">${ic('doc')}<div><b>No documents yet</b><br>Upload the policy, RC, DL, claim form and garage estimate. Photos and PDFs both work.</div><label class="btn pri filebtn">${ic('up')}Upload documents<input type="file" id="k-up2" data-upload="${c.id}" multiple accept="image/*,application/pdf"></label></div>`;
+  if (!d) return '';
+  if (!d.url) return `<div class="pvempty">${ic('doc')}<div><b>${esc(d.name)}</b><br>Already read. Images aren't stored in this demo.</div></div>`;
+  const act = d.status === 'failed' ? `<div class="row" style="margin-bottom:8px"><span class="chip bad">${esc(d.err)}</span><button class="btn sm" data-act="retry" data-id="${d.id}">Try again</button></div>` : d.status === 'new' ? `<div class="row" style="margin-bottom:8px"><button class="btn sm pri" data-act="readone" data-id="${d.id}">${ic('spark')}Read this document</button><span class="muted" style="font-size:12px">Hover a filled field to see where it came from.</span></div>` : '';
+  return `${act}<div class="pv" id="pvbox" data-doc="${d.id}"><img src="${d.url}" alt="${esc(d.name)}"><div class="hl" id="hl" hidden></div></div>`;
+}
+function tabsHTML(c, ch) {
+  return TABS.map(([k, l]) => {
+    let cnt = '';
+    if (SECTIONS[k]) { const fs = SECTIONS[k].fields, n = fs.filter(([f]) => c.f[k][f].v != null && c.f[k][f].v !== '').length; const iss = ch.some(x => x.sec === k && x.lvl === 'bad'); cnt = `<span class="cnt ${iss ? 'iss' : n === fs.length ? 'full' : ''}">${n}/${fs.length}</span>`; }
+    if (k === 'estimate' && c.estimate) cnt = `<span class="cnt full">${c.estimate.lines.length}</span>`;
+    if (k === 'assess' && c.assess.rows.length) cnt = `<span class="cnt">${c.assess.rows.length}</span>`;
+    return `<button role="tab" aria-selected="${state.tab === k}" data-act="tab" data-v="${k}">${l}${cnt}</button>`;
+  }).join('');
+}
+const LEGEND = `<div class="legend"><span class="tag ai">AI 97%</span>read by AI <span class="tag check">Check</span>low confidence or two reads differ <span class="tag verified">Verified</span>matches VAHAN / Sarathi <span class="tag edited">Edited</span>changed by you</div>`;
+function tabContent(c) {
+  const t = state.tab;
+  if (SECTIONS[t]) {
+    const s = SECTIONS[t];
+    const verifyBtn = t === 'rc' ? `<button class="btn sm" data-act="vahan">${ic('shield')}Verify with VAHAN</button>` : t === 'dl' ? `<button class="btn sm" data-act="sarathi">${ic('shield')}Verify with Sarathi</button>` : '';
+    return `<h2>${s.title}${verifyBtn}</h2>${LEGEND}<div class="fgrid">${s.fields.map(([k, l, type]) => fieldHTML(c, t, k, l, type)).join('')}</div>
+      ${t === 'rc' || t === 'dl' ? '<p class="disclaim">In this demo the VAHAN and Sarathi checks are simulated with stored records. The real app calls a licensed verification provider.</p>' : ''}`;
+  }
+  if (t === 'estimate') return estimateTab(c);
+  if (t === 'assess') return assessTab(c);
+  if (t === 'report') return reportTab(c);
+  return '';
+}
+function fieldHTML(c, sec, k, label, type) {
+  const f = c.f[sec][k]; const id = `k-f-${sec}-${k}`;
+  const tag = f.status === 'ai' ? `<span class="tag ai">AI ${Math.round((f.conf ?? .9) * 100)}%</span>` : f.status === 'verified' ? `<span class="tag verified">Verified</span>` : f.status === 'check' ? `<span class="tag check">Check</span>` : f.status === 'mismatch' ? `<span class="tag mismatch">Mismatch</span>` : f.status === 'edited' ? `<span class="tag edited">Edited</span>` : '';
+  let input;
+  const v = f.v;
+  if (type === 'bool') input = `<select id="${id}" data-field="${sec}.${k}"><option value="" ${v == null ? 'selected' : ''}>Not known</option><option value="true" ${v === true ? 'selected' : ''}>Yes</option><option value="false" ${v === false ? 'selected' : ''}>No</option></select>`;
+  else if (type === 'long') input = `<textarea id="${id}" data-field="${sec}.${k}">${esc(v || '')}</textarea>`;
+  else input = `<input id="${id}" data-field="${sec}.${k}" type="${type === 'date' ? 'date' : 'text'}" ${type === 'num' ? 'inputmode="decimal"' : ''} value="${esc(type === 'list' ? (v || []).join(', ') : v ?? '')}">`;
+  return `<div class="fld s-${f.status}${type === 'long' ? ' wide' : ''}" data-sec="${sec}" data-key="${k}" data-src="${esc(f.src || '')}"><label class="lb" for="${id}">${label}${tag}</label>${input}${f.note ? `<span class="note">${esc(f.note)}</span>` : ''}</div>`;
+}
+function estimateTab(c) {
+  const E = c.estimate, B = c.bill;
+  if (!E) return `<h2>Estimate & bill</h2><div class="pvempty">${ic('doc')}<div><b>No estimate read yet</b><br>Read the garage estimate. Handwritten estimates go to the stronger model automatically.</div></div>`;
+  const sum = E.lines.reduce((a, l) => a + (Number(l.amount) || 0), 0);
+  return `<h2>Garage estimate${E.src && state.docs[E.src] && state.docs[E.src].passes === 2 ? '<span class="chip ai">Read twice: handwritten</span>' : ''}</h2>
+    <div class="fgrid" style="margin-bottom:12px">${[['Garage', E.garage], ['Estimate no.', E.no], ['Estimate date', dmy(E.date)], ['Total as written', inr(E.statedTotal)], ['Lines add up to', inr(sum)]].map(([a, b]) => `<div class="sum"><small>${a}</small><b style="font-size:14px">${esc(b || '—')}</b></div>`).join('')}</div>
+    <div class="scrollx"><table class="grid"><thead><tr><th>#</th><th>Particulars</th><th>Type</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th><th>AI</th><th>Check</th></tr></thead><tbody>
+    ${E.lines.map((l, i) => { const iss = lineIssue(l); return `<tr class="${iss ? 'issue' : ''}" data-hlk="line_${i}" data-src="${esc(E.src || '')}"><td>${i + 1}</td><td>${esc(l.description)}</td><td>${l.kind === 'labour' ? esc((LABOUR.find(x => x[0] === l.labour_type) || [, 'Labour'])[1]) : esc((MATERIALS.find(x => x[0] === l.material) || [, '—'])[1])}</td><td class="r num">${l.qty ?? ''}</td><td class="r num">${l.rate != null ? Number(l.rate).toLocaleString('en-IN') : ''}</td><td class="r num">${l.amount != null ? Number(l.amount).toLocaleString('en-IN') : ''}</td><td><span class="tag ${(l.confidence ?? 1) < .8 ? 'check' : 'ai'}">${Math.round((l.confidence ?? .9) * 100)}%</span></td><td>${iss ? `<span class="chip warn">${esc(iss)}</span>` : ''}</td></tr>`; }).join('')}
+    </tbody></table></div>
+    <h2 style="margin-top:18px">Final repair bill</h2>
+    ${B ? `<div class="fgrid">${[['Bill no.', B.no], ['Bill date', dmy(B.date)], ['Bill amount', inr(B.statedTotal)], ['Bill received', dmy(c.billReceived)]].map(([a, b]) => `<div class="sum"><small>${a}</small><b style="font-size:14px">${esc(b || '—')}</b></div>`).join('')}</div>` : '<p class="muted">No bill yet. Upload it when the garage sends it; the claim moves to Report pending.</p>'}`;
+}
+function assessTab(c) {
+  const t = compute(c), S = state.settings;
+  const head = `<h2>Loss assessment</h2>
+    <div class="row" style="margin-bottom:10px">
+      <span class="chip">${t.age == null ? 'Vehicle age unknown (needs RC date and loss date)' : `Age at loss ${Math.floor(t.age)} y ${Math.floor((t.age % 1) * 12)} m · metal depreciation ${t.metal}%`}</span>
+      <label class="toggle"><input type="checkbox" id="k-zd" data-assess="zeroDep" ${t.zero ? 'checked' : ''}>Zero-dep (no depreciation)</label>
+      <span class="chip">GST parts ${S.gstParts}% · labour ${S.gstLabour}%</span>
+      <div class="grow"></div>
+      ${c.estimate ? `<button class="btn sm" data-act="rebuild">Rebuild from estimate</button>` : ''}
+      <button class="btn sm" data-act="addrow" data-v="part">${ic('plus')}Part</button><button class="btn sm" data-act="addrow" data-v="labour">${ic('plus')}Labour</button>
+    </div>`;
+  if (!t.rows.length) return head + `<div class="pvempty">${ic('doc')}<div><b>No rows yet</b><br>Read the garage estimate and the parts list fills in here, with materials suggested by AI.</div></div>`;
+  const body = t.rows.map(r => `<tr data-row="${r.id}"><td><input id="k-a-${r.id}-desc" data-arow="${r.id}" data-k="desc" value="${esc(r.desc)}"></td>
+    <td>${r.kind === 'part' ? `<select id="k-a-${r.id}-mat" data-arow="${r.id}" data-k="material">${MATERIALS.map(([v, l]) => `<option value="${v}" ${r.material === v ? 'selected' : ''}>${l}</option>`).join('')}</select>` : `<select id="k-a-${r.id}-lab" data-arow="${r.id}" data-k="labour">${LABOUR.map(([v, l]) => `<option value="${v}" ${r.labour === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`}</td>
+    <td class="r num">${r.est.toLocaleString('en-IN')}</td>
+    <td><input class="amt" id="k-a-${r.id}-ass" data-arow="${r.id}" data-k="assessed" inputmode="decimal" value="${r.assessed}"></td>
+    <td class="r num" id="dep-${r.id}">${r.kind === 'part' ? r.dep + '%' : '—'}</td>
+    <td class="r num" id="net-${r.id}">${Math.round(r.net).toLocaleString('en-IN')}</td>
+    <td style="font-size:12px;color:var(--muted)">${esc(r.note || '')}</td>
+    <td><button class="btn sm ghost" data-act="delrow" data-id="${r.id}" aria-label="Remove row">×</button></td></tr>`).join('');
+  return head + `<div class="scrollx"><table class="grid"><thead><tr><th style="min-width:180px">Particulars</th><th style="min-width:150px">Material / labour</th><th class="r">Estimated</th><th class="r" style="min-width:100px">Assessed</th><th class="r">Dep.</th><th class="r">Net</th><th>Note</th><th></th></tr></thead><tbody>${body}</tbody></table></div>
+    <div class="row" style="margin-top:12px">
+      <label class="fld" style="max-width:180px"><span class="lb">Excess (₹)</span><input id="k-ex" data-assess="excess" inputmode="decimal" value="${t.excess}"></label>
+      <label class="fld" style="max-width:180px"><span class="lb">Salvage (₹)</span><input id="k-sv" data-assess="salvage" inputmode="decimal" value="${t.salvage}"></label>
+    </div>
+    <div class="sumgrid" id="asum">${asumHTML(t)}</div>`;
+}
+function asumHTML(t) {
+  return [['Parts assessed', t.partsAss], ['Less depreciation', t.partsDep], ['Parts after depreciation', t.partsNet], [`GST on parts`, t.partsGst], ['Labour assessed', t.labAss], ['GST on labour', t.labGst], ['Less excess', t.excess], ['Less salvage', t.salvage]]
+    .map(([l, v]) => `<div class="sum"><small>${l}</small><b>${inr(v)}</b></div>`).join('') + `<div class="sum hi"><small>Net assessed liability</small><b>${inr(t.net)}</b></div>`;
+}
+function totalsHTML(c) {
+  const t = compute(c), et = estTotal(c), bt = c.bill ? c.bill.statedTotal : null;
+  return `<div><small>Estimate</small><b>${inr(et)}</b></div><div><small>Bill</small><b>${inr(bt)}</b></div><div><small>Net assessed</small><b>${inr(t.net)}</b></div><div><small>Difference</small><b>${t.net != null && (bt ?? et) != null ? inr((bt ?? et) - t.net) : '—'}</b></div><div class="grow"></div>
+    <button class="btn sm pri" data-act="tab" data-v="report">${ic('doc')}Report</button>`;
+}
+
+/* ---------------- report ---------------- */
+function template(c) { return c.template || state.settings.templates[c.insurer] || 'A'; }
+function enclosures(c) {
+  const types = new Set(c.docs.map(x => state.docs[x.id]).filter(d => d && d.status === 'done').map(d => d.type));
+  const nPhotos = Object.keys(c.photos || {}).length;
+  return [['claim_form', 'Claim form'], ['estimate', 'Estimate'], ['rc', 'Copy of RC'], ['dl', 'Copy of DL'], ['policy', 'Copy of policy'], ['bill', 'Repair bill']].map(([k, l]) => [l, types.has(k)]).concat([[`Photographs${nPhotos ? ` (${nPhotos})` : ''}`, nPhotos > 0]]);
+}
+function reportTab(c) {
+  const tpl = template(c);
+  const enc = enclosures(c);
+  const busy = c.narrBusy;
+  return `<h2>Survey report</h2>
+    <div class="row" style="margin-bottom:12px">
+      <label class="fld" style="max-width:300px"><span class="lb">Insurer format</span><select id="k-tpl" data-act-change="tpl"><option value="A" ${tpl === 'A' ? 'selected' : ''}>Format A · tabular</option><option value="B" ${tpl === 'B' ? 'selected' : ''}>Format B · narrative</option></select></label>
+      <div class="grow"></div>
+      ${canDownload() ? `<button class="btn" data-act="docx">${ic('dl')}Word (.docx)</button><button class="btn" data-act="pdf">${ic('dl')}PDF</button>` : `<span class="muted" style="font-size:12px">Downloads are not available in this view.</span>`}
+      <button class="btn pri" data-act="generate" ${c.stage === 'generated' ? 'disabled' : ''}>${c.stage === 'generated' ? 'Report generated' : 'Mark report generated'}</button>
+    </div>
+    <div class="panel" style="margin-bottom:12px">
+      <div class="row" style="margin-bottom:8px"><h2 style="margin:0">Findings</h2><div class="grow"></div><button class="btn sm pri" data-act="narrate" ${busy ? 'disabled' : ''}>${busy ? '<span class="spin"></span>Drafting…' : ic('spark') + 'Draft with AI from the claim data'}</button></div>
+      <div class="fgrid" style="grid-template-columns:1fr">
+        <label class="fld wide"><span class="lb">Cause & nature of loss</span><textarea id="k-n-cause" data-narr="cause">${esc(c.narrative.cause)}</textarea></label>
+        <label class="fld wide"><span class="lb">Observations</span><textarea id="k-n-obs" data-narr="obs" style="min-height:110px">${esc(c.narrative.obs)}</textarea></label>
+        <label class="fld wide"><span class="lb">Conclusion</span><textarea id="k-n-con" data-narr="conclusion">${esc(c.narrative.conclusion)}</textarea></label>
+      </div>
+      <p class="disclaim" style="margin-top:6px">AI drafts only the wording, from the checked data. Every number in the report comes from the assessment, never from AI.</p>
+    </div>
+    <div class="panel" style="margin-bottom:12px"><h2>Remarks & enclosures</h2>
+      <div class="checks" style="margin-bottom:10px">
+        <label><input type="checkbox" id="k-rm1" data-remark="genuine" ${c.remarks.genuine ? 'checked' : ''}>Cause appears genuine; damage consistent</label>
+        <label><input type="checkbox" id="k-rm2" data-remark="verified" ${c.remarks.verified ? 'checked' : ''}>Engine & chassis no. physically verified</label>
+      </div>
+      <div class="checks">${enc.map(([l, on]) => `<label><input type="checkbox" disabled ${on ? 'checked' : ''}>${esc(l)}</label>`).join('')}</div>
+      <p class="disclaim" style="margin-top:6px">Enclosures tick themselves from the documents and photos on the claim.</p>
+    </div>
+    <h2>Preview</h2><div class="scrollx">${reportHTML(reportData(c))}</div>`;
+}
+function reportData(c) {
+  const P = c.f.policy, R = c.f.rc, D = c.f.dl, Ls = c.f.loss, t = compute(c), tpl = template(c), v = f => (f.v == null || f.v === '' ? '—' : Array.isArray(f.v) ? f.v.join(', ') : typeof f.v === 'boolean' ? (f.v ? 'Yes' : 'No') : f.v);
+  const dv = f => f.v ? dmy(f.v) : '—';
+  const head = [['Our ref.', c.ref], ['Insurer', c.insurer || v(P.insurer)], ['Claim no.', c.claimNo || '—'], ['Policy no.', v(P.policy_no)], ['Insured', v(P.insured_name)], ['Vehicle', `${c.reg} · ${c.vehicle}`], ['Date of loss', dv(Ls.date_of_loss)], ['Date & place of survey', `${dmy(c.surveyDate)} · ${c.garage}${c.place ? ', ' + c.place : ''}`]];
+  const pol = [['Policy no.', v(P.policy_no)], ['Type of policy', v(P.policy_type)], ['Period (OD)', `${dv(P.period_from)} to ${dv(P.period_to)}`], ['IDV', inr(P.idv.v)], ['Zero-dep add-on', v(P.zero_dep)], ['Compulsory / voluntary excess', `${inr(P.compulsory_excess.v)} / ${inr(P.voluntary_excess.v)}`], ['NCB', P.ncb_percent.v != null ? P.ncb_percent.v + '%' : '—']];
+  const veh = [['Registration no.', v(R.reg_no)], ['Date of registration', dv(R.reg_date)], ['Registered owner', v(R.owner_name)], ['Chassis no.', v(R.chassis_no)], ['Engine no.', v(R.engine_no)], ['Make / model', `${v(R.maker)} / ${v(R.model)}`], ['Class / body', `${v(R.vehicle_class)} / ${v(R.body_type)}`], ['Hypothecation', v(R.financier)]];
+  const drv = [['Name', v(D.name)], ['DL no.', v(D.dl_no)], ['Valid up to', dv(D.valid_upto)], ['Authorised to drive', v(D.cov)], ['Issuing authority', v(D.issuing_authority)]];
+  const loss = [['Date & time of loss', `${dv(Ls.date_of_loss)} ${Ls.time_of_loss.v || ''}`], ['Place of loss', v(Ls.place_of_loss)], ['Intimation', dv(Ls.intimation_date)], ['Police report', v(Ls.police_report)]];
+  const partRows = t.rows.filter(r => r.kind === 'part').map((r, i) => [String(i + 1), r.desc, (MATERIALS.find(m => m[0] === r.material) || [, ''])[1], inr(r.est), inr(r.assessed), r.dep + '%', inr(r.net)]);
+  const labRows = t.rows.filter(r => r.kind === 'labour').map((r, i) => [String(i + 1), r.desc, (LABOUR.find(m => m[0] === r.labour) || [, ''])[1], inr(r.est), inr(r.assessed)]);
+  const summary = [['Parts assessed', inr(t.partsAss)], ['Less depreciation', inr(t.partsDep)], ['Parts after depreciation', inr(t.partsNet)], [`GST on parts (${state.settings.gstParts}%)`, inr(t.partsGst)], ['Labour assessed', inr(t.labAss)], [`GST on labour (${state.settings.gstLabour}%)`, inr(t.labGst)], ['Less excess', inr(t.excess)], ['Less salvage', inr(t.salvage)], ['Net assessed liability', inr(t.net)]];
+  const remarks = [c.remarks.genuine && 'The cause of loss as per the claim form appears to be genuine and the damage sustained by the vehicle is compatible with the said incident.', c.remarks.verified && 'Engine number and chassis number are physically verified.'].filter(Boolean);
+  const enc = enclosures(c).filter(e => e[1]).map(e => e[0]);
+  const obs = String(c.narrative.obs || '').split('\n').map(s => s.replace(/^[•\-\s]+/, '').trim()).filter(Boolean);
+  const S = [];
+  if (tpl === 'A') {
+    S.push({ h: 'Claim reference', kv: head }, { h: 'Policy particulars', kv: pol }, { h: 'Vehicle particulars', kv: veh }, { h: 'Driver particulars', kv: drv }, { h: 'Loss details', kv: loss });
+    if (c.narrative.cause) S.push({ h: 'Cause and nature of loss', paras: [c.narrative.cause] });
+    S.push({ h: 'Assessment of parts', table: { head: ['#', 'Particulars', 'Material', 'Estimated', 'Assessed', 'Dep.', 'Net'], rows: partRows, right: [3, 4, 5, 6] } });
+    S.push({ h: 'Assessment of labour', table: { head: ['#', 'Particulars', 'Type', 'Estimated', 'Assessed'], rows: labRows, right: [3, 4] } });
+    S.push({ h: 'Summary of assessment', kv: summary });
+    if (obs.length) S.push({ h: 'Observations', list: obs });
+    if (remarks.length) S.push({ h: 'Remarks', list: remarks });
+    if (c.narrative.conclusion) S.push({ h: 'Conclusion', paras: [c.narrative.conclusion] });
+    S.push({ h: 'Enclosures', list: enc });
+  } else {
+    S.push({ h: 'Introduction', paras: [`Under instructions from ${c.insurer || 'the insurer'}, the undersigned surveyed vehicle ${c.reg} (${c.vehicle}) on ${dmy(c.surveyDate)} at ${c.garage}${c.place ? ', ' + c.place : ''}, in respect of the loss reported on ${dv(Ls.date_of_loss)} under policy ${v(P.policy_no)}.`] });
+    S.push({ h: 'Particulars', kv: [...head.slice(2, 5), ['Period of insurance (OD)', `${dv(P.period_from)} to ${dv(P.period_to)}`], ['IDV', inr(P.idv.v)], ['Registered owner', v(R.owner_name)], ['Chassis / engine no.', `${v(R.chassis_no)} / ${v(R.engine_no)}`], ['Driver / DL no.', `${v(D.name)} / ${v(D.dl_no)}`], ['DL valid up to · classes', `${dv(D.valid_upto)} · ${v(D.cov)}`]] });
+    S.push({ h: 'Cause and nature of loss', paras: [c.narrative.cause || v(Ls.description)] });
+    S.push({ h: 'Assessment', table: { head: ['#', 'Particulars', 'Type', 'Estimated', 'Assessed', 'Dep.', 'Net'], rows: t.rows.map((r, i) => [String(i + 1), r.desc, r.kind === 'part' ? (MATERIALS.find(m => m[0] === r.material) || [, ''])[1] : 'Labour', inr(r.est), inr(r.assessed), r.kind === 'part' ? r.dep + '%' : '—', inr(r.net)]), right: [3, 4, 5, 6] } });
+    S.push({ h: 'Liability', kv: summary.slice(-4).concat([['Depreciation applied', t.zero ? 'Nil (zero-dep)' : `Metal ${t.metal ?? '—'}% (age ${t.age != null ? t.age.toFixed(1) : '—'} yrs); plastic/rubber ${state.settings.material.plastic}%; fibreglass ${state.settings.material.fibreglass}%; glass nil`]]) });
+    if (obs.length || remarks.length) S.push({ h: 'Observations and remarks', list: obs.concat(remarks) });
+    if (c.narrative.conclusion) S.push({ h: 'Conclusion', paras: [c.narrative.conclusion] });
+    S.push({ h: 'Enclosures', paras: [enc.join(', ') || '—'] });
+  }
+  return { title: tpl === 'A' ? 'MOTOR FINAL SURVEY REPORT' : 'Final Survey Report: Motor Own Damage', sub: `${c.insurer || ''} · Report date ${dmy(c.reportDate || todayISO())}`, sections: S, sign: 'Surveyor & Loss Assessor · IRDAI licence no. SLA-XXXXX (demo)' };
+}
+function reportHTML(d) {
+  return `<div class="rep"><div class="rt">${esc(d.title)}</div><div class="rs">${esc(d.sub)}</div>${d.sections.map(s => `<h3>${esc(s.h)}</h3>${s.kv ? `<table class="kv">${s.kv.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>` : ''}${s.table ? `<table><thead><tr>${s.table.head.map((h, i) => `<th class="${s.table.right.includes(i) ? 'r' : ''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${s.table.rows.map(r => `<tr>${r.map((x, i) => `<td class="${s.table.right.includes(i) ? 'r' : ''}">${esc(x)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${s.table.head.length}">No rows</td></tr>`}</tbody></table>` : ''}${s.paras ? s.paras.map(p => `<p>${esc(p)}</p>`).join('') : ''}${s.list ? `<ul>${s.list.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}`).join('')}<p style="margin-top:30px;text-align:right">${esc(d.sign)}</p></div>`;
+}
+async function downloadDocx(c) {
+  try {
+    await loadScript('vendor/docx-8.5.0.umd.js');
+    const X = window.docx, d = reportData(c);
+    const P = (t, o = {}) => new X.Paragraph({ children: [new X.TextRun({ text: String(t), bold: o.b, size: o.size || 20 })], alignment: o.center ? X.AlignmentType.CENTER : o.right ? X.AlignmentType.RIGHT : undefined, spacing: { after: 80 } });
+    const cell = (t, o = {}) => new X.TableCell({ children: [new X.Paragraph({ children: [new X.TextRun({ text: String(t), bold: o.b, size: 18 })], alignment: o.right ? X.AlignmentType.RIGHT : undefined })], shading: o.b ? { fill: 'EEEEEE' } : undefined });
+    const ch = [P(d.title, { b: true, size: 30, center: true }), P(d.sub, { center: true })];
+    for (const s of d.sections) {
+      ch.push(new X.Paragraph({ children: [new X.TextRun({ text: s.h.toUpperCase(), bold: true, size: 21 })], spacing: { before: 240, after: 100 } }));
+      if (s.kv) ch.push(new X.Table({ width: { size: 100, type: X.WidthType.PERCENTAGE }, rows: s.kv.map(([a, b]) => new X.TableRow({ children: [cell(a), cell(b)] })) }));
+      if (s.table) ch.push(new X.Table({ width: { size: 100, type: X.WidthType.PERCENTAGE }, rows: [new X.TableRow({ children: s.table.head.map((h, i) => cell(h, { b: true, right: s.table.right.includes(i) })) }), ...s.table.rows.map(r => new X.TableRow({ children: r.map((x, i) => cell(x, { right: s.table.right.includes(i) })) }))] }));
+      if (s.paras) s.paras.forEach(p => ch.push(P(p)));
+      if (s.list) s.list.forEach(p => ch.push(P('• ' + p)));
+    }
+    ch.push(P(''), P(d.sign, { right: true }));
+    const blob = await X.Packer.toBlob(new X.Document({ sections: [{ children: ch }] }));
+    await saveFile(`${c.ref.replace(/\//g, '-')} ${c.reg} survey report.docx`, blob);
+    toast('Word report saved.');
+  } catch (e) { if (e && e.code === 'declined') return; toast(e && e.code ? 'Download was not completed.' : 'Could not build the Word file here.'); }
+}
+async function downloadPdf(c) {
+  try {
+    await loadScript('vendor/jspdf-2.5.1.umd.min.js');
+    await loadScript('vendor/jspdf-autotable-3.8.2.min.js');
+    const d = reportData(c), pdf = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' }), clean = s => String(s).replace(/₹/g, 'Rs. ').replace(/[–—]/g, '-').replace(/[•]/g, '-');
+    let y = 50; pdf.setFont('helvetica', 'bold'); pdf.setFontSize(15); pdf.text(clean(d.title), 297, y, { align: 'center' }); y += 18;
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9.5); pdf.text(clean(d.sub), 297, y, { align: 'center' }); y += 20;
+    const need = h => { if (y + h > 790) { pdf.addPage(); y = 50; } };
+    for (const s of d.sections) {
+      need(40); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(10.5); pdf.text(clean(s.h.toUpperCase()), 40, y); y += 6;
+      if (s.kv) { pdf.autoTable({ startY: y, body: s.kv.map(r => r.map(clean)), theme: 'grid', styles: { fontSize: 8.5, cellPadding: 3 }, columnStyles: { 0: { cellWidth: 190, textColor: 80 } }, margin: { left: 40, right: 40 } }); y = pdf.lastAutoTable.finalY + 14; }
+      if (s.table) { const cs = {}; s.table.right.forEach(i => cs[i] = { halign: 'right' }); pdf.autoTable({ startY: y, head: [s.table.head], body: s.table.rows.map(r => r.map(clean)), theme: 'grid', styles: { fontSize: 8.5, cellPadding: 3 }, headStyles: { fillColor: [235, 235, 235], textColor: 20 }, columnStyles: cs, margin: { left: 40, right: 40 } }); y = pdf.lastAutoTable.finalY + 14; }
+      const para = t => { pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9.5); const ls = pdf.splitTextToSize(clean(t), 515); need(ls.length * 12 + 4); pdf.text(ls, 40, y + 10); y += ls.length * 12 + 6; };
+      if (s.paras) s.paras.forEach(para);
+      if (s.list) s.list.forEach(p => para('- ' + p));
+      y += 6;
+    }
+    need(40); pdf.setFontSize(9.5); pdf.text(clean(d.sign), 555, y + 20, { align: 'right' });
+    await saveFile(`${c.ref.replace(/\//g, '-')} ${c.reg} survey report.pdf`, pdf.output('blob'));
+    toast('PDF report saved.');
+  } catch (e) { if (e && e.code === 'declined') return; toast(e && e.code ? 'Download was not completed.' : 'Could not build the PDF here.'); }
+}
+async function narrate(c) {
+  const t = compute(c), ch = checks(c).filter(x => x.lvl !== 'ok');
+  const facts = { vehicle: `${c.reg} ${c.vehicle}`, insurer: c.insurer, loss: { date: c.f.loss.date_of_loss.v, time: c.f.loss.time_of_loss.v, place: c.f.loss.place_of_loss.v, as_reported: c.f.loss.description.v },
+    survey: { date: c.surveyDate, place: `${c.garage}, ${c.place}` }, damaged_parts: t.rows.filter(r => r.kind === 'part').map(r => r.desc), labour: t.rows.filter(r => r.kind === 'labour').map(r => r.desc),
+    net_assessed: Math.round(t.net || 0), open_checks: ch.map(x => `${x.title}: ${x.detail}`), remarks: c.remarks };
+  c.narrBusy = true; paint();
+  try {
+    let r;
+    if (state.ai.mode === 'api') r = await api('/api/narrate', { facts });
+    else if (!state.ai.fn) throw { code: 'no_ai' };
+    else r = await state.ai.fn.json(`You write the findings section of a motor insurance surveyor's final report in India. Use only the facts below. Neutral, formal surveyor English, short sentences, no new facts, no amounts. Mention any open checks as points the surveyor verified or must verify.
+
+Facts:
+${JSON.stringify(facts, null, 1)}
+
+Reply with only JSON: {"cause": "2-3 sentences on cause and nature of loss", "observations": ["3 to 5 short observations"], "conclusion": "1 sentence"}`, { modelTier: 'default' });
+    c.narrative = { cause: String(r.cause || ''), obs: (Array.isArray(r.observations) ? r.observations : []).map(s => '• ' + s).join('\n'), conclusion: String(r.conclusion || '') };
+    toast('Findings drafted. Edit them before the report goes out.');
+  } catch (e) {
+    if (e && ['not_granted', 'sampling_disabled', 'no_ai', 'not_declared', 'capability_disabled', 'capability_removed'].includes(e.code)) {
+      c.narrative = { cause: `As reported, the vehicle met with an accident on ${dmy(facts.loss.date)}${facts.loss.time ? ' at about ' + facts.loss.time + ' hrs' : ''} at ${facts.loss.place || 'the reported place'}. ${facts.loss.as_reported || ''} The damage noticed at survey is to the ${facts.damaged_parts.slice(0, 4).join(', ').toLowerCase() || 'reported parts'}.`,
+        obs: ['Damages are fresh and consistent with the reported cause.', 'Engine and chassis numbers were physically verified against the RC.', ...ch.slice(0, 3).map(x => `${x.title}: ${x.detail}`)].map(s => '• ' + s).join('\n'), conclusion: 'Subject to the points above, the loss is assessed as shown.' };
+      toast('Drafted from a template (live AI is off in this view).');
+    } else toast(errText(e));
+  }
+  c.narrBusy = false; paint();
+}
+
+/* ---------------- dashboard + rules ---------------- */
+function dashView() {
+  const cl = state.claims, open = cl.filter(c => c.stage !== 'generated').length;
+  const byIns = {}; cl.forEach(c => { if (c.insurer) byIns[c.insurer] = (byIns[c.insurer] || 0) + 1; });
+  const ins = Object.entries(byIns).sort((a, b) => b[1] - a[1]); const mx = Math.max(...ins.map(x => x[1]), 1);
+  const wk = [['Oct 13', 9], ['Oct 20', 12], ['Oct 27', 11], ['Nov 3', 15], ['Nov 10', 8]]; const wmx = 16;
+  const tat = [['Survey → report (median)', 6.5, 14], ['Bill received → report', 1.2, 14], ['Documents → data entered', 0.1, 14]];
+  return `<div class="vhead"><h1>Dashboard</h1><span class="example">Example figures for the demo</span></div>
+    <div class="kpis">
+      <div class="kpi"><small>Open claims</small><b>${open}</b><span>${cl.filter(c => column(c) === 'review').length} need review</span></div>
+      <div class="kpi"><small>Reports this month</small><b>31</b><span>+18% on October</span></div>
+      <div class="kpi"><small>Average turnaround</small><b>9.4 d</b><span>survey to report</span></div>
+      <div class="kpi acc"><small>Fields filled by AI</small><b>86%</b><span>of 2,140 fields this month</span></div>
+      <div class="kpi acc"><small>Read by fast model only</small><b>71%</b><span>29% sent to the stronger model</span></div>
+      <div class="kpi"><small>Issues caught before submission</small><b>23</b><span>dates, licence class, arithmetic</span></div>
+    </div>
+    <div class="panels">
+      <div class="panel"><h2>New surveys per week</h2><div class="vbars">${wk.map(([l, v], i) => `<div><small>${v}</small><i class="${i === wk.length - 1 ? 'last' : ''}" style="height:${v / wmx * 100}%"></i></div>`).join('')}</div><div class="vlab">${wk.map(([l]) => `<span>${l}</span>`).join('')}</div></div>
+      <div class="panel"><h2>Claims by insurer</h2><div class="bars">${ins.map(([k, v]) => `<div class="bar"><span title="${esc(k)}" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(k.replace(/ (General )?Insurance Co\. Ltd\./, '').replace('Assurance Co. Ltd.', 'Assurance'))}</span><span class="tr"><i style="width:${v / mx * 100}%"></i></span><span class="num">${v}</span></div>`).join('')}</div></div>
+      <div class="panel"><h2>Turnaround (days)</h2><div class="bars">${tat.map(([k, v, m]) => `<div class="bar"><span>${k}</span><span class="tr"><i class="ok" style="width:${Math.max(2, v / m * 100)}%"></i></span><span class="num">${v}</span></div>`).join('')}</div></div>
+    </div>`;
+}
+function rulesView() {
+  const S = state.settings;
+  return `<div class="vhead rules"><h1>Rules & templates</h1><span class="muted">Every rate here feeds the assessment and checks live. Set them from the policy wording you work with.</span></div>
+    <div class="panels rules">
+      <div class="panel"><h2>Metal parts depreciation by vehicle age</h2><table class="grid"><thead><tr><th>Age up to (years)</th><th class="r">Depreciation %</th></tr></thead><tbody>${S.slabs.map((s, i) => `<tr><td>${s.upto >= 99 ? 'Above ' + S.slabs[i - 1].upto : s.upto}</td><td class="r"><input id="k-sl-${i}" data-slab="${i}" class="amt" inputmode="decimal" value="${s.pct}"></td></tr>`).join('')}</tbody></table></div>
+      <div class="panel"><h2>Other materials</h2><table class="grid"><tbody>${[['plastic', 'Plastic / nylon'], ['rubber_battery_tyre', 'Rubber, battery, tyre, airbag'], ['fibreglass', 'Fibreglass'], ['glass', 'Glass']].map(([k, l]) => `<tr><td>${l}</td><td class="r"><input id="k-mt-${k}" data-mat="${k}" class="amt" inputmode="decimal" value="${S.material[k]}"></td></tr>`).join('')}</tbody></table>
+        <h2 style="margin-top:14px">Check thresholds</h2><table class="grid"><tbody>${[['idvWarnPct', 'Warn when estimate exceeds % of IDV'], ['breakInDays', 'Flag policy started within (days) of loss'], ['intimationDays', 'Flag intimation later than (days)'], ['reviewDays', 'Move to review if no bill after (days)'], ['gstParts', 'GST on parts %'], ['gstLabour', 'GST on labour %']].map(([k, l]) => `<tr><td>${l}</td><td class="r"><input id="k-th-${k}" data-thr="${k}" class="amt" inputmode="decimal" value="${S[k]}"></td></tr>`).join('')}</tbody></table></div>
+      <div class="panel"><h2>Report format per insurer</h2><table class="grid"><tbody>${Object.entries(S.templates).map(([k, v], i) => `<tr><td>${esc(k)}</td><td><select id="k-tp-${i}" data-tplmap="${esc(k)}"><option value="A" ${v === 'A' ? 'selected' : ''}>Format A</option><option value="B" ${v === 'B' ? 'selected' : ''}>Format B</option></select></td></tr>`).join('')}</tbody></table>
+        <p class="disclaim">In the real app an admin uploads an insurer's sample report, AI suggests where each field goes, and a person confirms it.</p></div>
+    </div>`;
+}
+
+/* ---------------- mobile app ---------------- */
+function mobileApp() {
+  const small = window.innerWidth < 640;
+  const m = state.m;
+  const scr = m.screen === 'survey' ? mSurvey() : m.screen === 'claims' ? mClaims() : m.screen === 'scan' ? mScan() : mToday();
+  return `<div class="${small ? 'mfull' : ''}"><div class="mstage">
+    <aside class="mside"><h2>Surveyor mobile app</h2><p>What the surveyor carries to the garage. It shares data with the office web app: a survey started here moves the job card on the office board.</p>
+      <ol><li>Open the Swift (KL 12 Q 7316) under Today.</li><li>Read its documents with AI, or scan your own RC or estimate.</li><li>Add photos; each gets a date, time and place stamp.</li><li>Send to office, then switch to the Office web app to see it there.</li></ol></aside>
+    <div class="phone"><div class="notch"></div><div class="mscreen" data-keep="mscreen">${scr}</div>
+      <nav class="mnav" aria-label="Mobile sections">
+        <button data-act="mscreen" data-v="today" ${m.screen === 'today' || m.screen === 'survey' ? 'aria-current="page"' : ''}>${ic('home')}Today</button>
+        <button class="scan" data-act="mscreen" data-v="scan"><span class="c">${ic('cam')}</span><span style="color:var(--muted)">Scan</span></button>
+        <button data-act="mscreen" data-v="claims" ${m.screen === 'claims' ? 'aria-current="page"' : ''}>${ic('list')}All claims</button>
+      </nav></div></div></div>`;
+}
+function mItem(c) {
+  const st = { pending: ['Survey pending', ''], wip: ['In progress', 'ai'], review: ['Bill awaited', 'warn'], report: ['Report pending', 'ok'], generated: ['Report sent', 'ok'] }[column(c)];
+  const unread = c.docs.map(x => state.docs[x.id]).filter(d => d && d.status !== 'done').length;
+  return `<button class="mitem" data-act="mopen" data-id="${c.id}"><div class="row" style="justify-content:space-between">${plate(c.reg)}<span class="chip ${st[1]}">${st[0]}</span></div><b>${esc(c.vehicle)}</b><span class="muted" style="font-size:12px">${esc(c.garage)}, ${esc(c.place)}${c.surveyDate ? ' · surveyed ' + dmy(c.surveyDate) : ''}</span>${unread ? `<span class="chip ai" style="align-self:flex-start">${ic('spark')}${unread} documents to read</span>` : ''}</button>`;
+}
+function mToday() {
+  const mine = state.claims.filter(c => ['pending', 'wip'].includes(c.stage)).sort((a, b) => (b.hero ? 1 : 0) - (a.hero ? 1 : 0));
+  return `<div class="mh"><div><span class="muted" style="font-size:12px">${new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</span><h1>Good day, Arun</h1></div></div>
+    <div class="row"><span class="chip">${mine.filter(c => c.stage === 'pending').length} to survey</span><span class="chip ai">${mine.filter(c => c.stage === 'wip').length} in progress</span></div>
+    ${mine.map(mItem).join('')}`;
+}
+function mClaims() { return `<div class="mh"><h1>All claims</h1></div>${state.claims.map(mItem).join('')}`; }
+function mScan() {
+  const c = byId(state.m.claimId) || byId('c1');
+  return `<div class="mh"><h1>Scan documents</h1></div>
+    <div class="mcard"><h2>Add to claim</h2><select id="k-mscan" data-act-change="mscanclaim" style="padding:8px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface)">${state.claims.filter(x => x.stage !== 'generated').map(x => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${esc(x.reg)} · ${esc(x.vehicle)}</option>`).join('')}</select>
+      <p class="muted" style="margin:0;font-size:12.5px">Take a photo or pick a PDF. AI works out what the document is and fills the claim.</p>
+      <label class="btn pri filebtn" style="justify-content:center">${ic('cam')}Take photo or choose file<input type="file" id="k-mup" data-upload="${c.id}" data-mobile="1" multiple accept="image/*,application/pdf"></label></div>
+    ${mDocList(c)}`;
+}
+function mDocList(c) {
+  const ds = c.docs.map(x => state.docs[x.id]).filter(Boolean);
+  if (!ds.length) return '';
+  return `<div class="mcard"><h2>Documents<span class="muted" style="font-size:12px;font-weight:500">${ds.filter(d => d.status === 'done').length}/${ds.length} read</span></h2>
+    ${ds.map(d => `<div class="mdoc">${d.status === 'fast' || d.status === 'strong' ? '<span class="spin"></span>' : d.status === 'done' ? `<span style="color:var(--ok)">${ic('check')}</span>` : ic('doc')}<div class="grow"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(d.name)}</div><div class="muted" style="font-size:11.5px">${d.status === 'fast' ? 'Reading with fast model…' : d.status === 'strong' ? 'Re-reading with stronger model…' : d.status === 'done' ? `${esc(DOC_LABEL[d.type] || d.type)} · ${d.filled || 0} values${d.passes === 2 ? ' · read twice' : ''}` : d.status === 'failed' ? esc(d.err) : 'Not read yet'}</div></div>${d.status === 'new' || d.status === 'failed' ? `<button class="btn sm" data-act="readone" data-id="${d.id}">Read</button>` : ''}</div>`).join('')}
+    ${ds.some(d => d.status === 'new') ? `<button class="btn pri" data-act="readall" data-id="${c.id}" style="justify-content:center">${ic('spark')}Read all with AI</button>` : ''}</div>`;
+}
+const SLOTS = ['Front', 'Rear', 'Left', 'Right', 'Odometer', 'Chassis no.', 'Damage 1', 'Damage 2', 'Damage 3'];
+function mSurvey() {
+  const c = byId(state.m.claimId); if (!c) return mToday();
+  const ch = checks(c), bad = ch.filter(x => x.lvl === 'bad'), warn = ch.filter(x => x.lvl === 'warn');
+  const nPh = Object.keys(c.photos).length;
+  const started = c.stage !== 'pending';
+  return `<div class="mh"><button class="btn sm ghost" data-act="mscreen" data-v="today" aria-label="Back">${ic('back')}</button>${plate(c.reg)}</div>
+    <div><h1 style="font-size:18px">${esc(c.vehicle)}</h1><span class="muted" style="font-size:12.5px">${esc(c.insurer)}<br>${esc(c.garage)}, ${esc(c.place)}</span></div>
+    <div class="mcard"><div class="mstep"><span class="n ${started ? 'done' : ''}">1</span><div style="flex:1"><b>Survey date & time</b>
+      ${started ? `<div class="muted" style="font-size:12.5px">Surveyed ${dmy(c.surveyDate)}${c.surveyTime ? ' at ' + c.surveyTime : ''}</div>` : `<div class="row" style="margin-top:6px"><input type="date" id="k-msd" value="${todayISO()}" style="padding:6px;border:1px solid var(--line-2);border-radius:6px;background:var(--surface)"><input type="time" id="k-mst" value="${nowTime()}" style="padding:6px;border:1px solid var(--line-2);border-radius:6px;background:var(--surface)"></div><button class="btn pri" style="margin-top:8px" data-act="mstart" data-id="${c.id}">Start survey</button><div class="muted" style="font-size:11.5px;margin-top:4px">Moves the job card to Work in progress.</div>`}</div></div></div>
+    <div class="mcard"><div class="mstep"><span class="n ${c.docs.length && c.docs.every(x => state.docs[x.id] && state.docs[x.id].status === 'done') ? 'done' : ''}">2</span><div style="flex:1"><b>Documents</b><div class="muted" style="font-size:12.5px">Policy, RC, DL, claim form, estimate</div>
+      <label class="btn filebtn" style="margin-top:8px">${ic('cam')}Scan a document<input type="file" id="k-mup2" data-upload="${c.id}" data-mobile="1" multiple accept="image/*,application/pdf"></label></div></div></div>
+    ${mDocList(c)}
+    ${(bad.length || warn.length) ? `<div class="mcard"><h2>Checks</h2>${[...bad, ...warn].map(x => `<div class="mdoc"><span style="color:var(--${x.lvl === 'bad' ? 'bad' : 'warn'})">${ic(x.lvl === 'bad' ? 'bad' : 'warn')}</span><div class="grow"><b style="font-size:13px">${esc(x.title)}</b><div class="muted" style="font-size:11.5px">${esc(x.detail)}</div></div></div>`).join('')}</div>` : ''}
+    <div class="mcard"><div class="mstep"><span class="n ${nPh >= 6 ? 'done' : ''}">3</span><div style="flex:1"><b>Photos</b> <span class="muted" style="font-size:12px">${nPh} of ${SLOTS.length}</span></div></div>
+      <div class="photos">${SLOTS.map((s, i) => { const p = c.photos[s]; return `<label class="pslot ${p ? 'has' : ''}" style="${p && p !== 'stored' ? `background-image:url(${p})` : ''}">${p ? `<span>${esc(s)}${p === 'stored' ? ' ✓' : ''}</span>` : `${ic('cam')}${esc(s)}`}<input type="file" id="k-ph-${i}" data-photo="${esc(s)}" data-id="${c.id}" accept="image/*" class="sr"></label>`; }).join('')}</div>
+      <div class="muted" style="font-size:11.5px">Each photo is stamped with vehicle no., date, time and place.</div></div>
+    <div class="mcard"><div class="mstep"><span class="n ${c.billReceived ? 'done' : ''}">4</span><div style="flex:1"><b>Repair bill</b>${c.billReceived ? `<div class="muted" style="font-size:12.5px">Received ${dmy(c.billReceived)}</div>` : `<div class="row" style="margin-top:6px"><input type="date" id="k-mbr" value="${todayISO()}" style="padding:6px;border:1px solid var(--line-2);border-radius:6px;background:var(--surface)"><button class="btn sm" data-act="mbill" data-id="${c.id}">Bill received</button></div>`}</div></div></div>
+    <button class="btn pri" data-act="msend" data-id="${c.id}" style="justify-content:center;padding:11px">Send to office</button>`;
+}
+async function stampPhoto(file, c, slot) {
+  const bmp = await createImageBitmap(file); const s = Math.min(1, 900 / Math.max(bmp.width, bmp.height));
+  const cv = mk(Math.round(bmp.width * s), Math.round(bmp.height * s)), x = cv.getContext('2d'); x.drawImage(bmp, 0, 0, cv.width, cv.height);
+  const h = Math.max(30, cv.height * 0.09); x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(0, cv.height - h, cv.width, h);
+  x.fillStyle = '#fff'; x.font = `600 ${Math.round(h * 0.36)}px "IBM Plex Sans", Arial`; x.textBaseline = 'middle';
+  x.fillText(`${c.reg} · ${slot} · ${dmy(todayISO())} ${nowTime()} · ${c.garage}, ${c.place}`, 10, cv.height - h / 2);
+  return cv.toDataURL('image/jpeg', 0.8);
+}
+
+/* ---------------- modal ---------------- */
+function newClaimModal() {
+  const ins = Object.keys(state.settings.templates);
+  $('#modal').innerHTML = `<div class="modal" data-act="closemodal"><form class="mbox" id="nc" onsubmit="return false" data-stop="1"><h2>New claim</h2>
+    <div class="fgrid">
+      <label class="fld"><span class="lb">Vehicle no.</span><input id="k-nc-reg" required placeholder="KL 12 AB 1234"></label>
+      <label class="fld"><span class="lb">Vehicle</span><input id="k-nc-veh" placeholder="Make and model"></label>
+      <label class="fld wide"><span class="lb">Insurer</span><select id="k-nc-ins">${ins.map(i => `<option>${esc(i)}</option>`).join('')}</select></label>
+      <label class="fld"><span class="lb">Garage / place of survey</span><input id="k-nc-gar" placeholder="Garage name"></label>
+      <label class="fld"><span class="lb">Town</span><input id="k-nc-pl" placeholder="Kalpetta"></label>
+      <label class="fld"><span class="lb">Claim no. (optional)</span><input id="k-nc-cn"></label>
+      <label class="fld"><span class="lb">Entrusted on</span><input id="k-nc-en" type="date" value="${todayISO()}"></label>
+    </div>
+    <p class="disclaim">You can also leave the vehicle details blank and upload the claim file: AI fills them from the policy and RC.</p>
+    <div class="mfoot"><button type="button" class="btn" data-act="closemodal">Cancel</button><button type="button" class="btn pri" data-act="createclaim">Create job card</button></div></form></div>`;
+  setTimeout(() => $('#k-nc-reg') && $('#k-nc-reg').focus(), 30);
+}
+
+/* ---------------- highlight ---------------- */
+function drawHL() {
+  const box = $('#pvbox'), hl = $('#hl'); if (!box || !hl) return;
+  const d = state.docs[box.dataset.doc]; const k = state.hlKey;
+  const b = d && k && d.boxes && d.boxes[k];
+  if (!b) { hl.hidden = true; return; }
+  hl.hidden = false; hl.style.left = (b[0] / d.w * 100) + '%'; hl.style.top = (b[1] / d.h * 100) + '%'; hl.style.width = (b[2] / d.w * 100) + '%'; hl.style.height = (b[3] / d.h * 100) + '%';
+  const wrap = $('#pv'); if (wrap) { const img = box.querySelector('img'); const yy = b[1] / d.h * img.clientHeight; if (yy < wrap.scrollTop || yy > wrap.scrollTop + wrap.clientHeight - 40) wrap.scrollTop = Math.max(0, yy - 60); }
+}
+function hoverField(src, key) {
+  const c = byId(state.claimId); if (!c || !src || !state.docs[src]) { state.hlKey = null; drawHL(); return; }
+  state.hlKey = key;
+  if (state.docSel[c.id] !== src) { state.docSel[c.id] = src; $('#pv').innerHTML = pvHTML(c); $$('.dthumb').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === src)); }
+  drawHL();
+}
+
+/* ---------------- partial refresh after edits ---------------- */
+function refreshDerived(c) {
+  const ch = checks(c);
+  const h = $('#health'); if (h) { const open = h.open; h.innerHTML = healthHTML(c, ch); h.open = open; }
+  const tb = $('#tabs'); if (tb) tb.innerHTML = tabsHTML(c, ch);
+  const tt = $('#totals'); if (tt) tt.innerHTML = totalsHTML(c);
+  if (state.tab === 'assess') { const t = compute(c); t.rows.forEach(r => { const a = $('#dep-' + r.id), b = $('#net-' + r.id); if (a) a.textContent = r.kind === 'part' ? r.dep + '%' : '—'; if (b) b.textContent = Math.round(r.net).toLocaleString('en-IN'); }); const s = $('#asum'); if (s) s.innerHTML = asumHTML(t); }
+}
+
+/* ---------------- events ---------------- */
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  if (el.dataset.act === 'closemodal' && e.target !== el && e.target.closest('[data-stop]') && el.classList.contains('modal')) return;
+  const a = el.dataset.act, c = byId(state.claimId);
+  switch (a) {
+    case 'mode': state.mode = el.dataset.v; if (state.mode === 'mobile' && !state.m.claimId) state.m.screen = 'today'; paint(); window.scrollTo(0, 0); break;
+    case 'view': state.view = el.dataset.v; paint(); window.scrollTo(0, 0); break;
+    case 'open': state.claimId = el.dataset.id; state.view = 'claim'; state.hlKey = null; { const cc = byId(el.dataset.id); state.tab = cc.hero && cc.docs.some(x => state.docs[x.id] && state.docs[x.id].status !== 'done') ? 'policy' : cc.stage === 'report' ? 'assess' : 'policy'; } paint(); window.scrollTo(0, 0); break;
+    case 'tab': state.tab = el.dataset.v; paint(); break;
+    case 'seldoc': state.docSel[c.id] = el.dataset.id; state.hlKey = null; paint(); break;
+    case 'readall': { const cc = byId(el.dataset.id) || c || byId(state.m.claimId); if (cc) await readAll(cc); break; }
+    case 'readone': case 'retry': { const d = state.docs[el.dataset.id]; if (d) { d.status = 'new'; await readDoc(byId(d.claimId), d); } break; }
+    case 'vahan': verify(c, 'rc'); break;
+    case 'sarathi': verify(c, 'dl'); break;
+    case 'rebuild': buildAssessment(c); paint(); toast('Assessment rebuilt from the estimate.'); break;
+    case 'addrow': c.assess.rows.push({ id: nid('r'), desc: el.dataset.v === 'part' ? 'New part' : 'Labour', kind: el.dataset.v, material: el.dataset.v === 'part' ? 'metal' : null, labour: el.dataset.v === 'labour' ? 'other' : null, est: 0, assessed: 0, note: 'Added by surveyor' }); paint(); break;
+    case 'delrow': c.assess.rows = c.assess.rows.filter(r => r.id !== el.dataset.id); paint(); break;
+    case 'narrate': narrate(c); break;
+    case 'docx': downloadDocx(c); break;
+    case 'pdf': downloadPdf(c); break;
+    case 'generate': c.stage = 'generated'; c.reportDate = todayISO(); addLog(c, 'Report generated.', 'ok'); paint(); toast('Job card moved to Report generated.'); break;
+    case 'newclaim': newClaimModal(); break;
+    case 'savecode': { const v = $('#k-code').value.trim(); try { localStorage.setItem('surveyor_access_code', v); } catch (er) { } $('#modal').innerHTML = ''; toast('Code saved. Click Try again on the document.'); break; }
+    case 'closemodal': if (e.target === el || el.tagName === 'BUTTON') $('#modal').innerHTML = ''; break;
+    case 'createclaim': {
+      const reg = $('#k-nc-reg').value.trim().toUpperCase(); if (!reg) { $('#k-nc-reg').focus(); toast('Enter the vehicle number.'); return; }
+      const id = nid('c'); const nc = baseClaim(id);
+      Object.assign(nc, { reg, vehicle: $('#k-nc-veh').value.trim(), insurer: $('#k-nc-ins').value, garage: $('#k-nc-gar').value.trim(), place: $('#k-nc-pl').value.trim(), claimNo: $('#k-nc-cn').value.trim(), entrusted: $('#k-nc-en').value || todayISO() });
+      nc.f.policy.insurer = F(nc.insurer, 'manual'); nc.f.rc.reg_no = F(reg, 'manual');
+      state.claims.unshift(nc); $('#modal').innerHTML = ''; state.claimId = id; state.view = 'claim'; state.tab = 'policy'; paint(); toast('Job card created in Survey pending.'); break;
+    }
+    case 'reset': if (resetArmed) { location.hash = ''; boot(); toast('Demo data restored.'); } else { resetArmed = true; el.innerHTML = `${ic('reset')}Click again to reset`; setTimeout(() => { resetArmed = false; paint(); }, 3000); } break;
+    case 'mscreen': state.m.screen = el.dataset.v; paint(); break;
+    case 'mopen': state.m.claimId = el.dataset.id; state.m.screen = 'survey'; paint(); { const s = $('.mscreen'); if (s) s.scrollTop = 0; } break;
+    case 'mstart': { const cc = byId(el.dataset.id); cc.surveyDate = $('#k-msd').value || todayISO(); cc.surveyTime = $('#k-mst').value || nowTime(); if (cc.stage === 'pending') cc.stage = 'wip'; addLog(cc, `Survey started on mobile at ${cc.surveyTime}.`, 'ok'); paint(); toast('Survey started. Job card moved to Work in progress.'); break; }
+    case 'mbill': { const cc = byId(el.dataset.id); cc.billReceived = $('#k-mbr').value || todayISO(); if (['pending', 'wip'].includes(cc.stage)) cc.stage = 'report'; paint(); toast('Bill received. Job card moved to Report pending.'); break; }
+    case 'msend': { const cc = byId(el.dataset.id); addLog(cc, `Sent from mobile: ${cc.docs.length} documents, ${Object.keys(cc.photos).length} photos.`, 'ok'); toast('Sent to office. Switch to the Office web app to see it.'); break; }
+  }
+});
+let resetArmed = false;
+document.addEventListener('change', async e => {
+  const el = e.target, c = byId(state.claimId);
+  if (el.dataset.upload) { const cc = byId(el.dataset.upload); const files = [...el.files]; el.value = ''; if (files.length) await addUploads(cc, files); return; }
+  if (el.dataset.photo) { const cc = byId(el.dataset.id); const f = el.files[0]; if (!f) return; try { cc.photos[el.dataset.photo] = await stampPhoto(f, cc, el.dataset.photo); paint(); } catch (er) { toast('Could not open that photo.'); } return; }
+  if (el.dataset.field && c) {
+    const [sec, k] = el.dataset.field.split('.'); const type = (SECTIONS[sec].fields.find(f => f[0] === k) || [])[2];
+    const raw = el.value; const val = type === 'bool' ? (raw === '' ? null : raw === 'true') : coerce(raw, type);
+    const f = c.f[sec][k]; c.f[sec][k] = { ...f, v: val, status: val == null ? 'empty' : (f.status === 'empty' || f.status === 'manual') ? 'manual' : 'edited', note: null };
+    const wrap = el.closest('.fld'); wrap.className = `fld s-${c.f[sec][k].status}${type === 'long' ? ' wide' : ''}`; const tg = wrap.querySelector('.tag'); if (tg) { tg.className = 'tag edited'; tg.textContent = 'Edited'; if (c.f[sec][k].status === 'manual') tg.remove(); } const nt = wrap.querySelector('.note'); if (nt) nt.remove();
+    if (sec === 'rc' && (k === 'maker' || k === 'model') && !c.vehicle) c.vehicle = [c.f.rc.maker.v, c.f.rc.model.v].filter(Boolean).join(' ');
+    refreshDerived(c); return;
+  }
+  if (el.dataset.stage && c) { c[el.dataset.stage] = el.value || null; if (el.dataset.stage === 'surveyDate' && el.value && c.stage === 'pending') c.stage = 'wip'; if (el.dataset.stage === 'billReceived' && el.value && ['pending', 'wip'].includes(c.stage)) c.stage = 'report'; paint(); return; }
+  if (el.dataset.arow && c) {
+    const r = c.assess.rows.find(x => x.id === el.dataset.arow); if (!r) return; const k = el.dataset.k;
+    r[k] = k === 'assessed' ? (coerce(el.value, 'num') || 0) : el.value; if (k === 'assessed' && el.value !== String(r.est)) r.note = r.note || 'Changed by surveyor';
+    refreshDerived(c); return;
+  }
+  if (el.dataset.assess && c) { const k = el.dataset.assess; c.assess[k] = k === 'zeroDep' ? el.checked : coerce(el.value, 'num'); if (k === 'zeroDep') paint(); else refreshDerived(c); return; }
+  if (el.dataset.narr && c) { c.narrative[el.dataset.narr] = el.value; return; }
+  if (el.dataset.remark && c) { c.remarks[el.dataset.remark] = el.checked; paint(); return; }
+  if (el.dataset.actChange === 'tpl' && c) { c.template = el.value; paint(); return; }
+  if (el.dataset.actChange === 'mscanclaim') { state.m.claimId = el.value; paint(); return; }
+  if (el.dataset.slab) { state.settings.slabs[+el.dataset.slab].pct = coerce(el.value, 'num') || 0; toast('Depreciation slab updated.'); return; }
+  if (el.dataset.mat) { state.settings.material[el.dataset.mat] = coerce(el.value, 'num') || 0; return; }
+  if (el.dataset.thr) { state.settings[el.dataset.thr] = coerce(el.value, 'num') || 0; return; }
+  if (el.dataset.tplmap) { state.settings.templates[el.dataset.tplmap] = el.value; return; }
+});
+document.addEventListener('input', e => { if (e.target.dataset.input === 'q') { state.q = e.target.value; const pos = e.target.selectionStart; paint(); const s = $('#k-search'); if (s) { s.focus(); s.setSelectionRange(pos, pos); } } });
+document.addEventListener('mouseover', e => { const f = e.target.closest('.fld[data-src], tr[data-hlk]'); if (!f || state.view !== 'claim' || state.mode !== 'web') return; hoverField(f.dataset.src, f.dataset.key || f.dataset.hlk); });
+document.addEventListener('focusin', e => { const f = e.target.closest('.fld[data-src]'); if (f && state.view === 'claim') hoverField(f.dataset.src, f.dataset.key); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal').innerHTML) $('#modal').innerHTML = ''; });
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h === 'mobile') state.mode = 'mobile'; else if (['board', 'dashboard', 'rules'].includes(h)) { state.mode = 'web'; state.view = h; } else if (h.startsWith('claim-') && byId(h.slice(6))) { state.mode = 'web'; state.view = 'claim'; state.claimId = h.slice(6); } else return; paint(); });
+
+function verify(c, sec) {
+  const btn = $(`[data-act="${sec === 'rc' ? 'vahan' : 'sarathi'}"]`); if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span>Checking…'; }
+  setTimeout(() => {
+    const key = sec === 'rc' ? norm(c.f.rc.reg_no.v || c.reg) : norm(c.f.dl.dl_no.v);
+    const rec = sec === 'rc' ? VAHAN[key] : SARATHI[key];
+    if (!rec) { toast(`No ${sec === 'rc' ? 'VAHAN' : 'Sarathi'} record in the demo data for this number.`); paint(); return; }
+    let ok = 0, bad = 0;
+    for (const [k, val] of Object.entries(rec)) {
+      const f = c.f[sec][k]; if (!f) continue;
+      if (f.v == null || f.v === '') { c.f[sec][k] = F(val, 'verified', 1, null, 'Filled from ' + (sec === 'rc' ? 'VAHAN' : 'Sarathi')); ok++; continue; }
+      const same = Array.isArray(val) ? norm(val.join()) === norm([].concat(f.v).join()) : norm(val) === norm(f.v) || (k.includes('name') && nameMatch(val, f.v));
+      if (same) { c.f[sec][k] = { ...f, status: 'verified', conf: 1, note: null }; ok++; }
+      else { c.f[sec][k] = { ...f, status: 'mismatch', note: `${sec === 'rc' ? 'VAHAN' : 'Sarathi'} says: ${Array.isArray(val) ? val.join(', ') : val}` }; bad++; }
+    }
+    addLog(c, `${sec === 'rc' ? 'VAHAN' : 'Sarathi'} check (demo): ${ok} values match${bad ? `, ${bad} differ` : ''}.`, bad ? 'warn' : 'ok');
+    toast(`${ok} values verified${bad ? `, ${bad} differ` : ''}.`); paint();
+  }, 900);
+}
+
+function boot() {
+  state.claims = seed(); state.docs = {}; state.docSel = {}; state.settings = DEFAULT_SETTINGS(); state.m = { screen: 'today', claimId: null }; state.view = 'board'; state.claimId = null; state.hlKey = null; state.q = '';
+  c2Thumbs();
+  const h = location.hash.slice(1);
+  if (window.innerWidth < 640 || h === 'mobile') state.mode = 'mobile'; else state.mode = 'web';
+  if (['dashboard', 'rules'].includes(h)) state.view = h;
+  if (h.startsWith('claim-') && byId(h.slice(6))) { state.view = 'claim'; state.claimId = h.slice(6); }
+  paint(); makeSampleDocs('c1');
+}
+function c2Thumbs() { for (const d of byId('c2').docs) state.docs[d.id] = { ...d }; byId('c2').docs = byId('c2').docs.map(d => ({ id: d.id })); }
+boot(); initAI();
+</script>
+</body>
+</html>
